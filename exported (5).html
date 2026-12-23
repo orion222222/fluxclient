@@ -1485,7 +1485,7 @@ footer.legal{
 const LAUNCH_SRC = '<!doctype html>\n' + document.documentElement.outerHTML;
 
 const CONFIG = {
-  version: '0.4.4',
+  version: '0.4.5',
   links: {
     // TODO: swap in your permanent invite
     discord: 'https://discord.gg/',
@@ -1498,6 +1498,15 @@ const CONFIG = {
     help: 'https://docs.google.com/forms/d/e/1FAIpQLSfBHmjuj9wXPTVkeiEWSakB_IBMs3GUJaIoE-RXTDcS31t9Nw/viewform?embedded=true'
   },
   changelog: [
+    {
+      version: 'v0.4.5 — youtube plays in the page',
+      date: '2026 · youtube',
+      items: [
+        ['fix', 'Videos open in the page player now instead of the floating mini player. The build is framed from the server by url rather than injected as srcdoc, so the client has a real address to route against.'],
+        ['fix', 'That also removes the last of the \u201cInvalid base URL\u201d failures \u2014 nothing inside the build has to guess a base any more.'],
+        ['new', 'The tab checks /api before framing, so a dead or api-less source is reported up front instead of loading an error page inside the frame.']
+      ]
+    },
     {
       version: 'v0.4.4 — youtube sings',
       date: '2026 · youtube',
@@ -5258,54 +5267,24 @@ function renderBrowserPage() {
 }
 
 /* ================= youtube ================= */
-/* The tab hosts a single-file build of the Fluxus watch client. jsDelivr serves
-   .html as text/plain with nosniff, so a plain <iframe src> would paint source
-   text; the file is fetched once and injected as srcdoc instead, which keeps it
-   on this origin so its own storage behaves normally.
+/* The tab hosts the Fluxus watch client, which is the front half of a two-part
+   app: search, streams and sign-in all answer at /api on a TypeType server. A
+   static host cannot answer those, so embeds is what the tab opens by default
+   and what a build without a server drops back to.
 
-   That build is the client half of a two-part app: it resolves YouTube streams
-   through /api on its own origin and parks on its session screen without the
-   server. A host that runs the server answers there, so a source can be pointed
-   at one. On a static host the build cannot boot at all, so the embed player is
-   what the tab opens by default and what the build drops back to. */
-const TT_URL = 'https://cdn.jsdelivr.net/gh/orion222222/typer1@main/typetype.html';
-/* An about:srcdoc document has no URL of its own, so the router's first
-   replaceState throws and takes the boot down with it. Rewriting history with
-   no URL keeps the entry and leaves the address bar alone, which is all this
-   frame can offer anyway. */
-const TT_SHIM = `<script>(function(){
-  var wrap = function (fn) {
-    return function (state, title, url) {
-      try { return fn.call(history, state, title, url); }
-      catch (err) { try { return fn.call(history, state, title); } catch (err2) { return undefined; } }
-    };
-  };
-  history.pushState = wrap(history.pushState);
-  history.replaceState = wrap(history.replaceState);
-  var Real = window.URL;
-  var base = window.__TT_BASE__ || document.baseURI;
-  var TTURL = function (url, from) {
-    if (from === undefined) {
-      try { return new Real(url); } catch (err) { return new Real(url, base); }
-    }
-    try { return new Real(url, from); }
-    catch (err) {
-      if (/^(about|blob|data):/i.test(String(from))) return new Real(url, base);
-      throw err;
-    }
-  };
-  TTURL.prototype = Real.prototype;
-  ['canParse', 'parse', 'createObjectURL', 'revokeObjectURL'].forEach(function (key) {
-    if (typeof Real[key] === 'function') TTURL[key] = Real[key].bind(Real);
-  });
-  window.URL = TTURL;
-})();<\/script>`;
+   The build used to be pulled from the cdn and injected as srcdoc. A srcdoc
+   document has no address, so the client's router parsed about:srcdoc as its
+   location: relative links threw "Invalid base URL", and the watch page
+   rendered its player as the floating mini player instead of the page player,
+   because nothing looked like /watch to it. Framing the same file over http
+   from the server keeps the router honest, so the build is now loaded by url
+   with its api pinned to the host that serves it. */
 const TT_PIPED = [
   'https://api.piped.private.coffee',
   'https://pipedapi.adminforge.de',
   'https://pipedapi.kavin.rocks'
 ];
-const TT = { html: '', busy: false, error: '', size: 0, results: [], query: '', video: null };
+const TT = { busy: false, error: '', results: [], query: '', video: null };
 
 const ttSource = () => {
   const raw = store.get('tt.src', '');
@@ -5340,31 +5319,46 @@ function ttFrame() {
   return frame;
 }
 
-/* The cdn build is the front half of TypeType: search, streams and sign-in all
-   answer at /api on some server. Hand that address over in a boot line, so the
-   same file works from any static host, then frame it. */
-function ttMount() {
-  if (!TT.html) return;
-  const frame = ttFrame();
-  if (!frame) return;
-  frame.srcdoc = ttDoc();
-  ttNote((TT.size / 1048576).toFixed(1) + ' MB build');
-  ttWatchBoot(frame);
-}
-
-function ttDoc() {
-  const api = ttApi();
-  const boot = api
-    ? `<script>window.__TT_API__=${JSON.stringify(api)};window.__TT_BASE__=${JSON.stringify(api.replace(/\/api$/, ''))};<\/script>`
-    : '';
-  return TT.html.indexOf('<head>') !== -1
-    ? TT.html.replace('<head>', '<head>' + boot + TT_SHIM)
-    : boot + TT_SHIM + TT.html;
-}
-
 function ttApi() {
   const src = ttSource();
   return src ? src.replace(/\/+$/, '') + '/api' : '';
+}
+
+/* The client resolves /api on its own origin, which is the server that served
+   it. The query pins that anyway, so an instance behind a path prefix still
+   points at itself, and the patched build honours it. */
+function ttBuildUrl() {
+  const src = ttSource();
+  if (!src) return '';
+  try {
+    const url = new URL(src);
+    url.searchParams.set('api', ttApi());
+    return url.href;
+  } catch (err) {
+    return src;
+  }
+}
+
+function ttMountBuild() {
+  const url = ttBuildUrl();
+  if (!url) return;
+  const frame = ttFrame();
+  if (!frame) return;
+  frame.onload = () => ttNote(ttHost(url) + ' · build');
+  frame.src = url;
+  ttNote(ttHost(url) + ' · build');
+}
+
+/* Cheap liveness check before framing: /api/instance answers json and carries
+   CORS, so a dead or api-less source is caught here instead of behind an
+   opaque error page. */
+async function ttApiAlive(api) {
+  try {
+    const res = await fetch(api + '/instance', { cache: 'no-store' });
+    return res.ok;
+  } catch (err) {
+    return false;
+  }
 }
 
 function ttMountSource() {
@@ -5377,31 +5371,12 @@ function ttMountSource() {
   ttNote(ttHost(src) + ' · connecting');
 }
 
-/* The build is frontend only: with nothing at /api it camps on its loading or
-   out-of-frame screen forever. Watch for that and offer the way out. */
-function ttWatchBoot(frame) {
-  let ticks = 0;
-  const timer = setInterval(() => {
-    ticks += 1;
-    if (ticks > 45 || !document.body.contains(frame)) { clearInterval(timer); return; }
-    let text = '';
-    try { text = frame.contentDocument && frame.contentDocument.body ? frame.contentDocument.body.innerText : ''; } catch (err) { clearInterval(timer); return; }
-    if (text.length < 8) return;
-    const terminal = /out of frame|needs its server/i.test(text);
-    // A healthy build also sits on "Loading session…" while auth resolves, so give it room.
-    const waiting = /loading session/i.test(text);
-    if (!terminal && !waiting) { clearInterval(timer); return; }
-    if (terminal && ticks >= 4) { clearInterval(timer); ttNeedServer(); return; }
-    if (waiting && ticks >= 20) { clearInterval(timer); ttNeedServer(); return; }
-  }, 1000);
-}
-
 function ttNeedServer() {
   const shell = $('#ttShell');
   if (!shell) return;
   const server = ttSource();
   const body = server
-    ? 'A server is set, but the framed build never got past its loading screen: either that address does not answer /api from a browser, or the hosted file is still the older one that only asks its own origin. Open the server on its own to see which.'
+    ? 'A server is set, but its /api did not answer from this browser. Either the address is down, or it is not a TypeType server, or it refuses cross-origin calls. Open it on its own to see which.'
     : 'The build is only the front half. Search, streams and sign-in answer at /api on a TypeType server, so a static host has nothing to reply with. Run the stack once (docker compose), paste its address in Source, and this tab frames it.';
   shell.innerHTML = fallbackPanel('TypeType needs its server', body,
     `${server ? '<button class="btn primary" data-tt-server>Open the server</button>' : '<button class="btn primary" data-tt-source>Paste a server</button>'}
@@ -5413,64 +5388,19 @@ function ttNeedServer() {
   if (open) open.onclick = () => { ttSetMode('server'); renderYouTube(true); };
   const embeds = $('[data-tt-embeds]', shell);
   if (embeds) embeds.onclick = () => { ttSetMode('embeds'); renderYouTube(true); };
-  ttNote(server ? 'stale build' : 'no server');
+  ttNote(server ? 'api down' : 'no server');
 }
 
 async function ttFetch() {
   if (ttMode() === 'server') { ttMountSource(); return; }
-  if (ttMode() === 'build' && !ttApi()) { ttNeedServer(); return; }
   if (TT.busy) return;
   TT.busy = true;
-  TT.error = '';
-  ttNote('fetching the build…');
-  try {
-    const res = await fetch(TT_URL, { cache: 'no-cache' });
-    if (!res.ok) throw new Error('the cdn answered ' + res.status);
-    let text;
-    if (res.body && res.body.getReader) {
-      const reader = res.body.getReader();
-      const parts = [];
-      let total = 0;
-      for (;;) {
-        const step = await reader.read();
-        if (step.done) break;
-        parts.push(step.value);
-        total += step.value.length;
-        ttNote('fetching · ' + (total / 1048576).toFixed(1) + ' MB');
-      }
-      const bytes = new Uint8Array(total);
-      let at = 0;
-      parts.forEach((part) => { bytes.set(part, at); at += part.length; });
-      text = new TextDecoder().decode(bytes);
-    } else {
-      text = await res.text();
-    }
-    TT.html = text;
-    TT.size = text.length;
-  } catch (err) {
-    TT.error = (err && err.message) || 'the fetch failed';
-  }
+  ttNote('checking the source…');
+  const alive = await ttApiAlive(ttApi());
   TT.busy = false;
   if (!document.body.contains($('#ttShell'))) return;
-  if (ttMode() === 'embeds') { ttRenderEmbeds(); return; }
-  if (ttMode() === 'server') { ttMountSource(); return; }
-  if (TT.error) { ttFail(); return; }
-  ttMount();
-}
-
-function ttFail() {
-  const shell = $('#ttShell');
-  if (!shell) return;
-  shell.innerHTML = fallbackPanel('the build did not load',
-    TT.error + '. The app is pulled from jsDelivr, so a blocker or an offline connection stops it here.',
-    `<button class="btn primary" data-tt-retry>Try again</button>
-     <button class="btn" data-tt-embeds>Watch with embeds</button>
-     <a class="btn" href="${esc(TT_URL)}" target="_blank" rel="noopener">Open the file</a>`);
-  const retry = $('[data-tt-retry]', shell);
-  if (retry) retry.onclick = () => renderYouTube(true);
-  const embeds = $('[data-tt-embeds]', shell);
-  if (embeds) embeds.onclick = () => { ttSetMode('embeds'); renderYouTube(true); };
-  ttNote('offline');
+  if (!alive) { ttNeedServer(); return; }
+  ttMountBuild();
 }
 
 function ttSourceModal() {
@@ -5658,7 +5588,7 @@ function renderYouTube(force) {
   if (!force && $('#ttFrame')) return;
   const mode = ttMode();
   const src = ttSource();
-  const sub = mode === 'embeds' ? 'embed player' : (mode === 'server' ? 'own host' : 'hosted build');
+  const sub = mode === 'embeds' ? 'embed player' : (mode === 'server' ? 'own host' : 'pinned build');
   const note = mode === 'embeds'
     ? 'embeds'
     : (mode === 'server' ? esc(ttHost(src)) : (ttApi() ? esc(ttHost(src) + ' api') : 'no server'));
@@ -5666,7 +5596,7 @@ function renderYouTube(force) {
     ? ['opening the player', 'search, then press play']
     : (mode === 'server'
       ? ['opening the source', esc(ttHost(src))]
-      : (ttApi() ? ['loading the watch build', 'a file of about 16 MB, cached after the first visit'] : ['checking the source', 'the build needs a TypeType server']));
+      : (ttApi() ? ['opening the build', 'the source serves the client with its api pinned'] : ['checking the source', 'the build needs a TypeType server']));
   $('#view').innerHTML = `
     <div class="tt-page">
       <div class="tt-bar">
@@ -5705,8 +5635,7 @@ function renderYouTube(force) {
       return;
     }
     if (mode === 'server') { ttMountSource(); toast('SOURCE RELOADED'); return; }
-    if (!TT.html) { ttFetch(); return; }
-    ttMount();
+    ttMountBuild();
     toast('BUILD RELOADED');
   };
   const newTab = $('#view [data-tt-newtab]');
@@ -5716,19 +5645,14 @@ function renderYouTube(force) {
       if (!window.open(url, '_blank')) toast('POPUP BLOCKED', 'err');
       return;
     }
-    if (mode === 'server' || !TT.html) {
-      const target = src || TT_URL;
-      if (!window.open(target, '_blank')) toast('POPUP BLOCKED', 'err');
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([ttDoc()], { type: 'text/html' }));
-    if (!window.open(url, '_blank')) toast('POPUP BLOCKED', 'err');
+    const target = mode === 'build' && ttApi() ? ttBuildUrl() : src;
+    if (!target) { toast('SET A SOURCE FIRST', 'err'); return; }
+    if (!window.open(target, '_blank')) toast('POPUP BLOCKED', 'err');
   };
   if (mode === 'embeds') { ttRenderEmbeds(); return; }
   if (mode === 'server') { ttMountSource(); return; }
   if (!ttApi()) { ttNeedServer(); return; }
-  if (TT.html) ttMount();
-  else ttFetch();
+  ttFetch();
 }
 
 /* ================= settings ================= */
