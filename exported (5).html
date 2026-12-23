@@ -1505,6 +1505,7 @@ const CONFIG = {
         ['new', 'Build works end to end now. The published build takes its api base from the page that frames it, so the tab points it at your server and the client inside loads Home, search, thumbnails and streams through that one origin.'],
         ['fix', 'The build is revalidated on open instead of trusted from cache, so a fix published to the cdn reaches the tab without clearing site data.'],
         ['fix', 'A framed build that is only slow to sign in is no longer reported as broken \u2014 it now gets twenty seconds on its loading screen before the tab offers the way out.'],
+        ['fix', 'Opening a video inside the framed build used to fail with \u201cInvalid base URL\u201d \u2014 a srcdoc frame has no real address to resolve links against, so the tab now hands the build one and every relative link lands on your server.'],
         ['new', 'Server side, serve.py takes PORT and answers CORS, so it can sit behind a paas or serve a build that another page frames.']
       ]
     },
@@ -5281,6 +5282,23 @@ const TT_SHIM = `<script>(function(){
   };
   history.pushState = wrap(history.pushState);
   history.replaceState = wrap(history.replaceState);
+  var Real = window.URL;
+  var base = window.__TT_BASE__ || document.baseURI;
+  var TTURL = function (url, from) {
+    if (from === undefined) {
+      try { return new Real(url); } catch (err) { return new Real(url, base); }
+    }
+    try { return new Real(url, from); }
+    catch (err) {
+      if (/^(about|blob|data):/i.test(String(from))) return new Real(url, base);
+      throw err;
+    }
+  };
+  TTURL.prototype = Real.prototype;
+  ['canParse', 'parse', 'createObjectURL', 'revokeObjectURL'].forEach(function (key) {
+    if (typeof Real[key] === 'function') TTURL[key] = Real[key].bind(Real);
+  });
+  window.URL = TTURL;
 })();<\/script>`;
 const TT_PIPED = [
   'https://api.piped.private.coffee',
@@ -5336,7 +5354,9 @@ function ttMount() {
 
 function ttDoc() {
   const api = ttApi();
-  const boot = api ? `<script>window.__TT_API__=${JSON.stringify(api)};<\/script>` : '';
+  const boot = api
+    ? `<script>window.__TT_API__=${JSON.stringify(api)};window.__TT_BASE__=${JSON.stringify(api.replace(/\/api$/, ''))};<\/script>`
+    : '';
   return TT.html.indexOf('<head>') !== -1
     ? TT.html.replace('<head>', '<head>' + boot + TT_SHIM)
     : boot + TT_SHIM + TT.html;
