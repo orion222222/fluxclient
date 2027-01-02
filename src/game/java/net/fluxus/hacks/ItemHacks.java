@@ -134,7 +134,7 @@ public final class ItemHacks {
 			return true;
 		}
 
-		private void stop() {
+		void stop() {
 			if (oldSlot < 0) {
 				return;
 			}
@@ -184,7 +184,8 @@ public final class ItemHacks {
 			}
 			for (int i = 0; i < 36; ++i) {
 				ItemStack o = mc.player.inventory.getStackInSlot(i);
-				if (o.isStackable() && o.isItemEqual(s) && o.func_190916_E() < o.getMaxStackSize()) {
+				if (o.isStackable() && o.isItemEqual(s) && ItemStack.areItemStackTagsEqual(o, s)
+						&& o.func_190916_E() < o.getMaxStackSize()) {
 					return true;
 				}
 			}
@@ -232,7 +233,9 @@ public final class ItemHacks {
 			if (reel > 0) {
 				--reel;
 			}
-			if (mc.currentScreen != null || !holdRod()) {
+			// eating needs the hand
+			if (mc.currentScreen != null || FluxusClient.autoEat.isEating() || FluxusClient.autoGapple.isEating()
+					|| !holdRod()) {
 				return;
 			}
 			if (!fishing()) {
@@ -290,7 +293,8 @@ public final class ItemHacks {
 				--timer;
 				return;
 			}
-			if (mc.currentScreen != null || !mc.player.inventory.getItemStack().func_190926_b()) {
+			if (mc.currentScreen != null || !FluxusClient.ownInventory()
+					|| !mc.player.inventory.getItemStack().func_190926_b()) {
 				return;
 			}
 			for (int i = 0; i < 9; ++i) {
@@ -416,7 +420,7 @@ public final class ItemHacks {
 		public void onEnable() {
 			List<Mod> all = FluxusClient.modules;
 			for (int i = 0; i < all.size(); ++i) {
-				if (all.get(i) != this && !all.get(i).hidden) {
+				if (all.get(i) != this && !all.get(i).hidden && !all.get(i).keep) {
 					all.get(i).setEnabled(false);
 				}
 			}

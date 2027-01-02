@@ -23,8 +23,6 @@ import net.fluxus.util.MoveUtil;
 import net.fluxus.util.RenderUtil;
 import net.fluxus.util.Targeting;
 import net.minecraft.client.gui.inventory.GuiContainer;
-import net.minecraft.client.gui.inventory.GuiInventory;
-import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -214,7 +212,7 @@ public final class CombatHacks {
 
 		@Override
 		public void onRender2D(int width, int height) {
-			if (!targetHud.get() || shown == null || !(shown instanceof EntityLivingBase)) {
+			if (!targetHud.get() || shown == null || FluxusClient.freecamActive() || !(shown instanceof EntityLivingBase)) {
 				return;
 			}
 			EntityLivingBase e = (EntityLivingBase) shown;
@@ -237,7 +235,7 @@ public final class CombatHacks {
 
 		@Override
 		public void onRender3D(float pt) {
-			if (shown == null || !indicator.get() || !(shown instanceof EntityLivingBase)) {
+			if (shown == null || !indicator.get() || FluxusClient.freecamActive() || !(shown instanceof EntityLivingBase)) {
 				return;
 			}
 			EntityLivingBase e = (EntityLivingBase) shown;
@@ -525,7 +523,7 @@ public final class CombatHacks {
 		}
 
 		public float expansion(Entity e) {
-			return e instanceof EntityLivingBase && e != mc.player ? expand.getF() : 0.0F;
+			return e instanceof EntityLivingBase && e != mc.player && !FluxusClient.isProtected(e) ? expand.getF() : 0.0F;
 		}
 	}
 
@@ -549,7 +547,8 @@ public final class CombatHacks {
 		@Override
 		public void onPreUpdate() {
 			RayTraceResult hit = mc.objectMouseOver;
-			if (hit != null && hit.entityHit != null && Targeting.isAttackable(mc.player, hit.entityHit)) {
+			if (hit != null && hit.entityHit != null && Targeting.isAttackable(mc.player, hit.entityHit)
+					&& !FluxusClient.isProtected(hit.entityHit)) {
 				select(hit.entityHit);
 			}
 			if (timer > 0) {
@@ -634,15 +633,16 @@ public final class CombatHacks {
 				--timer;
 				return;
 			}
-			if (!mc.player.inventory.getItemStack().func_190926_b()
-					|| mc.currentScreen instanceof GuiContainer && !(mc.currentScreen instanceof GuiInventory)
+			if (!mc.player.inventory.getItemStack().func_190926_b() || !FluxusClient.ownInventory()
 					|| !moving.get() && MoveUtil.isMoving(mc.player) || mc.player.isDead) {
 				return;
 			}
 			// armor inventory: 0 boots, 1 leggings, 2 chestplate, 3 helmet
 			for (int type = 0; type < 4; ++type) {
 				ItemStack worn = mc.player.inventory.armorItemInSlot(type);
-				if (!worn.func_190926_b() && !(worn.getItem() instanceof ItemArmor)) {
+				// cursed armor can't be taken off
+				if (!worn.func_190926_b() && (!(worn.getItem() instanceof ItemArmor)
+						|| EnchantmentHelper.func_190938_b(worn) && !mc.player.capabilities.isCreativeMode)) {
 					continue;
 				}
 				int best = -1;
@@ -698,12 +698,13 @@ public final class CombatHacks {
 
 		@Override
 		public void onPreUpdate() {
-			if (mc.currentScreen instanceof GuiContainer && !(mc.currentScreen instanceof GuiInventory)
-					&& !(mc.currentScreen instanceof GuiContainerCreative)) {
+			if (!FluxusClient.ownInventory()) {
 				return;
 			}
 			if (putBack >= 0) {
-				FluxusClient.click(putBack, 0, ClickType.PICKUP);
+				if (!mc.player.inventory.getItemStack().func_190926_b()) {
+					FluxusClient.click(putBack, 0, ClickType.PICKUP);
+				}
 				putBack = -1;
 			}
 			boolean busy = !mc.player.inventory.getItemStack().func_190926_b();

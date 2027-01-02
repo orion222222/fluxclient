@@ -375,7 +375,8 @@ public final class CrystalHacks {
 			int old = mc.player.inventory.currentItem;
 			if (mc.player.getHeldItemOffhand().getItem() != Items.END_CRYSTAL) {
 				hand = EnumHand.MAIN_HAND;
-				int slot = Place.hotbar(Items.END_CRYSTAL);
+				int slot = mc.player.getHeldItemMainhand().getItem() == Items.END_CRYSTAL ? old
+						: Place.hotbar(Items.END_CRYSTAL);
 				if (slot < 0) {
 					return;
 				}
@@ -399,7 +400,7 @@ public final class CrystalHacks {
 
 		@Override
 		public void onRender3D(float pt) {
-			if (show.get() && placeAt != null) {
+			if (show.get() && placeAt != null && !FluxusClient.freecamActive()) {
 				highlight(new AxisAlignedBB(placeAt), pt);
 			}
 		}
@@ -425,7 +426,8 @@ public final class CrystalHacks {
 	static boolean safeFrom(Vec3d c, float size, double limit, boolean keepAlive) {
 		EntityPlayerSP p = net.minecraft.client.Minecraft.getMinecraft().player;
 		double d = Explosions.damage(c, size, p, 0.0D, 0.0D);
-		return d <= limit && (!keepAlive || d < (double) (p.getHealth() + p.getAbsorptionAmount()) - 0.5D);
+		return d <= limit && (!keepAlive || d < (double) (p.getHealth() + p.getAbsorptionAmount()) - 0.5D)
+				&& FluxusClient.blastAllowed(c, size);
 	}
 
 	public static final class Surround extends Placer {
@@ -720,6 +722,8 @@ public final class CrystalHacks {
 				return;
 			}
 			if (oldSlot < 0) {
+				// AutoEat hands back the slot it took first
+				FluxusClient.autoEat.stop();
 				oldSlot = mc.player.inventory.currentItem;
 			}
 			mc.player.inventory.currentItem = slot;

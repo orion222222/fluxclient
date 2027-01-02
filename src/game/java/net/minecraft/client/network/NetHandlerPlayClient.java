@@ -611,6 +611,10 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 		this.clientWorldController.addEntityToWorld(packetIn.getEntityID(), entitypainting);
 	}
 
+	private static double keep(double scale) {
+		return Math.max(0.0D, Math.min(1.0D, 1.0D - scale));
+	}
+
 	/**
 	 * Sets the velocity of the specified entity to the specified value
 	 */
@@ -620,8 +624,10 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 		if (entity != null) {
 			double hs = net.fluxus.FluxusClient.velocityH(entity);
 			double vs = net.fluxus.FluxusClient.velocityV(entity);
-			entity.setVelocity((double) packetIn.getMotionX() / 8000.0D * hs,
-					(double) packetIn.getMotionY() / 8000.0D * vs, (double) packetIn.getMotionZ() / 8000.0D * hs);
+			// the part that is taken off the hit leaves the player's own motion alone
+			entity.setVelocity((double) packetIn.getMotionX() / 8000.0D * hs + entity.motionX * keep(hs),
+					(double) packetIn.getMotionY() / 8000.0D * vs + entity.motionY * keep(vs),
+					(double) packetIn.getMotionZ() / 8000.0D * hs + entity.motionZ * keep(hs));
 		}
 	}
 

@@ -477,6 +477,10 @@ public class PlayerControllerMP {
 	 * Attacks an entity
 	 */
 	public void attackEntity(EntityPlayer playerIn, Entity targetEntity) {
+		if (!net.fluxus.FluxusClient.mayAttack(targetEntity)) {
+			return;
+		}
+
 		net.fluxus.FluxusClient.onAttack(targetEntity);
 		this.syncCurrentPlayItem();
 		this.connection.sendPacket(new CPacketUseEntity(targetEntity));

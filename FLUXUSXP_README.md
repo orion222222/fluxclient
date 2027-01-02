@@ -58,11 +58,23 @@ Type these in chat. The prefix is `.` by default (change it with `.prefix`).
 
 | Category | Modules |
 | --- | --- |
-| Combat | Surround, CrystalAura, BedBomber, HoleFiller, Killaura, MultiAura, ClickAura, TriggerBot, AimAssist, Criticals, AntiKnockback, Reach, Hitbox, AutoSword, AutoArmor, AutoTotem, AutoGapple, AutoXP |
+| Combat | Teams, Surround, CrystalAura, BedBomber, HoleFiller, Killaura, MultiAura, ClickAura, TriggerBot, AimAssist, Criticals, AntiKnockback, Reach, Hitbox, AutoSword, AutoArmor, AutoTotem, AutoGapple, AutoXP |
 | Movement | Flight, CreativeFlight, Jetpack, Glide, SpeedHack, BunnyHop, Strafe, AutoSprint, AutoWalk, Step, FastFall, HoleSnap, ElytraFly, AirJump, NoJumpDelay, AntiPush, NoFall, Jesus, Dolphin, Spider, FastLadder, HighJump, SafeWalk, Parkour, NoSlowdown, NoWeb, InvWalk, Goto |
 | Render | Skybox, Cape, Chams, PlayerESP, MobESP, ItemESP, ChestESP, HoleESP, Tracers, BlockHighlight, FakePlayer, VisualRotations, ViewModel, SmoothCam, X-Ray, Fullbright, Freecam, Trajectories, NameTags, HealthTags, NoFog, NoWeather, NoHurtcam, NoFireOverlay, NoPumpkin, AntiBlind, CameraNoClip, HUD |
 | Player | FastPlace, FastBreak, AutoTool, AutoMine, Nuker, ScaffoldWalk, AutoEat, Replenish, AutoSteal, AutoFish |
 | Misc | Timer, AutoRespawn, AntiAFK, Panic, Rotations, Console |
+
+### Teams and friends
+
+Teams is on by default, and **All off** and Panic leave it on. No module targets a friend or teammate, your own clicks
+don't hit them, and CrystalAura and BedBomber hold back when the blast would hurt them. The number next to Teams in the
+module list is how many players nearby are covered.
+
+- Friends: look at a player and middle click, or use `.friend add <name>`.
+- Teammates: by scoreboard team (on), by name color (off) or by dyed leather armor as in BedWars (off).
+- Some servers put everybody in one scoreboard team. If Killaura ignores everyone, switch **Scoreboard team** off and use
+  one of the color options.
+- Friends stay safe from the modules even with Teams off. A sword's sweep can still touch a teammate next to your target.
 
 ### Skybox, cape and logo
 
@@ -108,18 +120,20 @@ FluxusXP is not made or endorsed by the Wurst team.
 
 ## Status
 
-- All 3,573 source files checked (everything except `src/teavm`) compile with `javac`.
+- All 3,574 source files checked (everything except `src/teavm`) compile with `javac`.
 - The client was run in the repository's desktop runtime, which uses the same game code on a normal JVM, in a
   singleplayer world. Checked there for version 2.1: the column menu (toggling, settings, keybinds, dragging, folding,
   scrolling, search, layout after a restart), CrystalAura in Single and MultiPlace mode, Surround, BedBomber in the End,
   HoleFiller, HoleSnap, HoleESP, AutoGapple, AutoXP, Replenish, AutoSteal on a shulker box, ElytraFly, Strafe, AirJump,
   FastFall, AntiPush, Chams, Tracers, BlockHighlight, ViewModel, VisualRotations, PlayerESP and HealthTags on a
   FakePlayer, Criticals while sprinting, Rotations with Killaura, and every module switched on at the same time.
+- Checked for version 2.3: Teams by scoreboard, name color and friends list, blocked hits, middle click, Killaura and
+  MultiAura next to a teammate, CrystalAura with a teammate beside the target. The other players were client-side
+  stand-ins, not real connections. The armor color option was not checked.
 - Checked for version 2.2: Skybox on and off and under water, Cape, the small profile cape, an elytra with the cape on,
   the title screen, the generated name on a new profile.
 - The packaging was checked with the repository's old `classes.js`: the result is one HTML file that starts from an
   empty folder in Chromium and loads nothing else. That shows the page format works, not that FluxusXP compiles.
 - Checked for earlier versions only: most of the other modules.
 - Not checked in play: FastPlace, NoHurtcam, CameraNoClip, SmoothCam, NoJumpDelay on its own, pushing by blocks and water.
-- Not checked at all: the TeaVM compile, the GitHub workflow, the game in a browser, multiplayer.
-  The first real build may need small fixes.
+- The TeaVM compile and the GitHub workflow work. Not checked at all: the game in a browser, multiplayer.

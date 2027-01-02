@@ -78,7 +78,8 @@ public final class BlockHacks {
 		}
 
 		public void equip(BlockPos pos) {
-			if (!isEnabled() || mc.player.capabilities.isCreativeMode) {
+			if (!isEnabled() || mc.player.capabilities.isCreativeMode || FluxusClient.autoEat.isEating()
+					|| FluxusClient.autoGapple.isEating()) {
 				return;
 			}
 			IBlockState state = mc.world.getBlockState(pos);
@@ -163,7 +164,7 @@ public final class BlockHacks {
 
 		private void release() {
 			if (holding) {
-				KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), false);
+				MovementHacks.releaseKey(mc.gameSettings.keyBindAttack);
 				holding = false;
 			}
 		}
@@ -285,7 +286,7 @@ public final class BlockHacks {
 
 		@Override
 		public void onRender3D(float pt) {
-			if (current == null) {
+			if (current == null || FluxusClient.freecamActive()) {
 				return;
 			}
 			AxisAlignedBB bb = RenderUtil.toCamera(new AxisAlignedBB(current), pt);

@@ -119,15 +119,15 @@ public final class RenderHacks {
 
 	public static final class PlayerESP extends Esp {
 		public PlayerESP() {
-			super("PlayerESP", "Highlights players through walls");
+			super("PlayerESP", "Highlights players through walls. Friends and teammates are only outlined");
 		}
 
 		@Override
 		void collect(float pt) {
 			List<EntityPlayer> list = mc.world.playerEntities;
 			for (int i = 0; i < list.size(); ++i) {
-				if (Targeting.isAttackable(mc.player, list.get(i)) && !FluxusClient.isFriend(list.get(i))) {
-					entity(list.get(i), WHITE);
+				if (Targeting.isAttackable(mc.player, list.get(i))) {
+					entity(list.get(i), FluxusClient.isProtected(list.get(i)) ? OUTLINE : WHITE);
 				}
 			}
 		}
@@ -376,6 +376,14 @@ public final class RenderHacks {
 			return cam != null;
 		}
 
+		public float bodyYaw() {
+			return yaw;
+		}
+
+		public float bodyPitch() {
+			return pitch;
+		}
+
 		@Override
 		public void onEnable() {
 			if (mc.player == null || mc.world == null) {
@@ -598,7 +606,7 @@ public final class RenderHacks {
 			try {
 				for (int i = 0; i < list.size(); ++i) {
 					Entity e = list.get(i);
-					boolean friend = FluxusClient.isFriend(e);
+					boolean friend = FluxusClient.isProtected(e);
 					boolean show = e instanceof EntityItem ? items.get()
 							: Targeting.isAttackable(mc.player, e) && (e instanceof EntityPlayer ? players.get()
 									: (e instanceof IMob ? hostile.get() : passive.get()));

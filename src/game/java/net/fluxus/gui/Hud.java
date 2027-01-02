@@ -161,6 +161,9 @@ public final class Hud {
 		boolean good = false;
 		boolean bad = false;
 		for (PotionEffect effect : Minecraft.getMinecraft().player.getActivePotionEffects()) {
+			if (!effect.getPotion().hasStatusIcon() || !effect.doesShowParticles()) {
+				continue; // the game draws no icon for it
+			}
 			if (effect.getPotion().isBeneficial()) {
 				good = true;
 			} else {

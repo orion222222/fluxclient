@@ -20,6 +20,8 @@ public abstract class Mod {
 
 	/** hidden modules are left out of the on-screen module list */
 	public boolean hidden;
+	/** stays on when everything is switched off at once */
+	public boolean keep;
 	/** modules that should not switch themselves back on after a restart */
 	public boolean sessionOnly;
 

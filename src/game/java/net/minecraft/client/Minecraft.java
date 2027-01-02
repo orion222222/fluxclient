@@ -1914,6 +1914,10 @@ public class Minecraft implements IThreadListener {
 	 * Called when user clicked he's mouse middle button (pick block)
 	 */
 	private void middleClickMouse() {
+		if (net.fluxus.FluxusClient.onMiddleClick()) {
+			return;
+		}
+
 		if (this.objectMouseOver != null && this.objectMouseOver.typeOfHit != RayTraceResult.Type.MISS) {
 			boolean flag = this.player.capabilities.isCreativeMode;
 			TileEntity tileentity = null;

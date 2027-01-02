@@ -14,6 +14,7 @@ import net.fluxus.setting.ModeSetting;
 import net.fluxus.setting.NumSetting;
 import net.fluxus.util.MoveUtil;
 import net.lax1dude.eaglercraft.Keyboard;
+import net.lax1dude.eaglercraft.Mouse;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.init.MobEffects;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -30,7 +31,9 @@ public final class MovementHacks {
 
 	static void releaseKey(KeyBinding key) {
 		int code = key.getKeyCode();
-		KeyBinding.setKeyBindState(code, code > 0 && code < 256 && Keyboard.isKeyDown(code));
+		// mouse buttons are stored as button - 100
+		KeyBinding.setKeyBindState(code, code < 0 ? code >= -100 && Mouse.isButtonDown(code + 100)
+				: code > 0 && code < 256 && Keyboard.isKeyDown(code));
 	}
 
 	/** nothing solid in the box below the player, used to notice edges */
@@ -181,6 +184,11 @@ public final class MovementHacks {
 	public static final class SpeedHack extends Mod {
 		public SpeedHack() {
 			super("SpeedHack", "Makes you run about 2.5x faster than sprinting", Category.MOVEMENT);
+		}
+
+		@Override
+		public void onEnable() {
+			FluxusClient.disable("Strafe");
 		}
 
 		@Override
@@ -572,7 +580,8 @@ public final class MovementHacks {
 		@Override
 		public void onPreUpdate() {
 			boolean down = mc.gameSettings.keyBindJump.isKeyDown();
-			if (down && !held && !mc.player.onGround && !mc.player.isInWater() && !mc.player.isInLava()) {
+			if (down && !held && !mc.player.onGround && !mc.player.capabilities.isFlying
+					&& !mc.player.isElytraFlying() && !mc.player.isInWater() && !mc.player.isInLava()) {
 				mc.player.jump();
 			}
 			held = down;
@@ -769,8 +778,8 @@ public final class MovementHacks {
 				double dx = wx - mc.player.posX;
 				double dz = wz - mc.player.posZ;
 				if (dx * dx + dz * dz <= stop.get() * stop.get()) {
-					waypoint = false;
-					stopWalking();
+					// off, or it would go on to chase the nearest player
+					setEnabled(false);
 					net.fluxus.FluxusClient.chat("arrived");
 					return;
 				}
@@ -783,7 +792,7 @@ public final class MovementHacks {
 			for (int i = 0; i < list.size(); ++i) {
 				net.minecraft.entity.Entity e = list.get(i);
 				boolean ok = e instanceof net.minecraft.entity.player.EntityPlayer
-						? players.get() && !net.fluxus.FluxusClient.isFriend(e)
+						? players.get() && !net.fluxus.FluxusClient.isProtected(e)
 						: (e instanceof net.minecraft.entity.monster.IMob ? mobs.get() : false);
 				if (!ok || !net.fluxus.util.Targeting.isAttackable(mc.player, e)) {
 					continue;

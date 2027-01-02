@@ -61,7 +61,7 @@ public final class Targeting {
 			return false;
 		}
 		if (e instanceof EntityPlayer) {
-			return players.get() && !net.fluxus.FluxusClient.isFriend(e);
+			return players.get() && !net.fluxus.FluxusClient.isProtected(e);
 		}
 		if (e instanceof IMob) {
 			return hostile.get();
@@ -124,14 +124,14 @@ public final class Targeting {
 				&& !(e instanceof EntityPlayer && ((EntityPlayer) e).isSpectator());
 	}
 
-	/** living enemies by distance to the player, friends left out */
+	/** living enemies by distance to the player, friends and teammates left out */
 	public static List<EntityLivingBase> enemies(double range, boolean players, boolean hostile, boolean invisible) {
 		Minecraft mc = Minecraft.getMinecraft();
 		List<EntityLivingBase> out = new ArrayList<EntityLivingBase>();
 		List<Entity> list = mc.world.loadedEntityList;
 		for (int i = 0; i < list.size(); ++i) {
 			Entity e = list.get(i);
-			boolean wanted = e instanceof EntityPlayer ? players && !net.fluxus.FluxusClient.isFriend(e)
+			boolean wanted = e instanceof EntityPlayer ? players && !net.fluxus.FluxusClient.isProtected(e)
 					: hostile && e instanceof IMob;
 			if (wanted && isAttackable(mc.player, e) && (invisible || !e.isInvisible())
 					&& (double) mc.player.getDistanceToEntity(e) <= range) {

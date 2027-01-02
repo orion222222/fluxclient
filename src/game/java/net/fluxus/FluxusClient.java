@@ -12,6 +12,7 @@ import net.fluxus.hacks.CrystalHacks;
 import net.fluxus.hacks.ItemHacks;
 import net.fluxus.hacks.MovementHacks;
 import net.fluxus.hacks.RenderHacks;
+import net.fluxus.hacks.TeamHacks;
 import net.fluxus.module.Mod;
 import net.fluxus.setting.Setting;
 import net.fluxus.util.RenderUtil;
@@ -39,7 +40,7 @@ import net.minecraft.util.text.TextComponentString;
 public final class FluxusClient {
 
 	public static final String NAME = "FluxusXP";
-	public static final String VERSION = "2.2";
+	public static final String VERSION = "2.3";
 
 	private static final String CONFIG_KEY = "fluxusxp_config_v1";
 
@@ -98,6 +99,7 @@ public final class FluxusClient {
 	public static CrystalHacks.AutoGapple autoGapple;
 	public static RenderHacks.VisualRotations visualRotations;
 	public static RenderHacks.ViewModel viewModel;
+	public static TeamHacks.Teams teams;
 	public static RenderHacks.Skybox skybox;
 	public static RenderHacks.Cape cape;
 
@@ -129,6 +131,8 @@ public final class FluxusClient {
 			return;
 		}
 
+		loading = true;
+		register(teams = new TeamHacks.Teams());
 		// the first module that asks for a silent rotation gets it, so this order is also the priority
 		register(new CrystalHacks.Surround());
 		register(new CrystalHacks.CrystalAura());
@@ -228,7 +232,6 @@ public final class FluxusClient {
 		register(console = new ItemHacks.Console());
 
 		ready = true;
-		loading = true;
 		loadConfig();
 		loadFriends();
 		loading = false;
@@ -310,6 +313,12 @@ public final class FluxusClient {
 		return aimed;
 	}
 
+	/** slot numbers of the player's own inventory are only right while no other container is open */
+	public static boolean ownInventory() {
+		EntityPlayerSP p = Minecraft.getMinecraft().player;
+		return p.openContainer == p.inventoryContainer;
+	}
+
 	/** click in the player's open container */
 	public static void click(int slot, int button, ClickType type) {
 		Minecraft mc = Minecraft.getMinecraft();
@@ -358,7 +367,17 @@ public final class FluxusClient {
 
 	/** before the movement packet is sent */
 	public static void preMotion(EntityPlayerSP p) {
-		if (!ready || freecam.active()) {
+		if (!ready) {
+			return;
+		}
+		if (freecam.active()) {
+			// the mouse turns the camera, the server keeps seeing the body look where it did
+			realYaw = p.rotationYaw;
+			realPitch = p.rotationPitch;
+			curYaw = p.rotationYaw = freecam.bodyYaw();
+			curPitch = p.rotationPitch = freecam.bodyPitch();
+			swapped = true;
+			wasAiming = false;
 			return;
 		}
 		faking = false;
@@ -389,7 +408,7 @@ public final class FluxusClient {
 			p.rotationYaw = realYaw;
 			p.rotationPitch = realPitch;
 			swapped = false;
-			if (on(visualRotations)) {
+			if (freecam.active() || on(visualRotations)) {
 				p.rotationYawHead = curYaw;
 				p.renderYawOffset = curYaw;
 			}
@@ -403,6 +422,25 @@ public final class FluxusClient {
 				m.runPostMotion();
 			}
 		}
+	}
+
+	/** false if this hit must not go out */
+	public static boolean mayAttack(Entity target) {
+		// with Freecam you can click your own body; servers kick for that
+		return !self(target) && !(on(teams) && teams.blocksHit(target));
+	}
+
+	/** friend or teammate; no module may pick one as a target */
+	public static boolean isProtected(Entity e) {
+		return isFriend(e) || on(teams) && teams.isMate(e);
+	}
+
+	public static boolean blastAllowed(Vec3d c, float size) {
+		return !on(teams) || teams.allowsBlast(c, size);
+	}
+
+	public static boolean onMiddleClick() {
+		return on(teams) && teams.middleClick();
 	}
 
 	public static void onAttack(Entity target) {
@@ -537,7 +575,7 @@ public final class FluxusClient {
 
 	/** head pitch of a model; for your own one the pitch the server was told */
 	public static float modelPitch(Entity e, float pitch) {
-		return wasAiming && on(visualRotations) && self(e) ? curPitch : pitch;
+		return (wasAiming && on(visualRotations) || freecamActive()) && self(e) ? curPitch : pitch;
 	}
 
 	public static boolean skyboxActive() {
@@ -955,12 +993,13 @@ public final class FluxusClient {
 			chat(sb.length() == 0 ? "no binds set" : sb.toString());
 		} else if (c.equals("friend") && a.length > 1) {
 			String sub = a[1].toLowerCase();
-			if (sub.equals("add") && a.length > 2) {
+			if (a.length > 2 && !plainName(a[2])) {
+				chat("player names use letters, digits and _");
+			} else if (sub.equals("add") && a.length > 2) {
 				addFriend(a[2]);
 				chat("added friend " + a[2]);
 			} else if ((sub.equals("remove") || sub.equals("del")) && a.length > 2) {
-				removeFriend(a[2]);
-				chat("removed friend " + a[2]);
+				chat(removeFriend(a[2]) ? "removed friend " + a[2] : a[2] + " is not on your friends list");
 			} else if (sub.equals("list")) {
 				chat(friends.isEmpty() ? "no friends" : "friends: " + joinFriends());
 			} else if (sub.equals("clear")) {
@@ -970,8 +1009,10 @@ public final class FluxusClient {
 			} else {
 				chat("friend add|remove|list|clear <name>");
 			}
-		} else if (c.equals("goto") && a.length > 1) {
-			if (a[1].equalsIgnoreCase("clear")) {
+		} else if (c.equals("goto")) {
+			if (a.length < 2) {
+				chat("goto <x> <z>, or goto clear");
+			} else if (a[1].equalsIgnoreCase("clear")) {
 				gotoMod.clearWaypoint();
 				gotoMod.setEnabled(false);
 				chat("goto cleared");
@@ -979,12 +1020,17 @@ public final class FluxusClient {
 				try {
 					double x = Double.parseDouble(a[1]);
 					double z = Double.parseDouble(a[a.length - 1]);
+					if (Double.isNaN(x + z) || Double.isInfinite(x + z)) {
+						throw new NumberFormatException();
+					}
 					gotoMod.setWaypoint(x, z);
 					gotoMod.setEnabled(true);
 					chat("walking to " + (long) x + ", " + (long) z);
 				} catch (NumberFormatException e) {
 					chat("goto <x> <z>");
 				}
+			} else {
+				chat("goto <x> <z>, or goto clear");
 			}
 		} else if (c.equals("set") && a.length > 3) {
 			Mod m = getModule(a[1]);
@@ -1036,7 +1082,12 @@ public final class FluxusClient {
 			disableAll();
 			chat("everything off");
 		} else {
-			chat("unknown command, try " + commandPrefix + "help");
+			String usage = c.equals("bind") ? "bind <module> <key>, or bind <module> none"
+					: (c.equals("friend") ? "friend add|remove|list|clear <name>"
+							: (c.equals("set") ? "set <module> <setting> <value>"
+									: (c.equals("config") ? "config save|load|list <name>"
+											: (c.equals("prefix") ? "prefix <symbol>" : null))));
+			chat(usage != null ? usage : "unknown command, try " + commandPrefix + "help");
 		}
 	}
 
@@ -1052,7 +1103,7 @@ public final class FluxusClient {
 
 	public static void disableAll() {
 		for (int i = 0; i < modules.size(); ++i) {
-			if (!modules.get(i).hidden) {
+			if (!modules.get(i).hidden && !modules.get(i).keep) {
 				modules.get(i).setEnabled(false);
 			}
 		}
