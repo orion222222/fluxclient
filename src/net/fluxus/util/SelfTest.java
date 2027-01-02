@@ -140,6 +140,10 @@ public final class SelfTest {
 			if (mc.player.experienceLevel != index + 1 || mc.player.isDeadOrDying()) {
 				if (System.currentTimeMillis() - since > 30000L) {
 					finish(step, "the world was not ready");
+					if (index == 2 && passed == 0) {
+						running = false;
+						say("done: gave up, commands have no effect in this world");
+					}
 				}
 				return;
 			}

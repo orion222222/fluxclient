@@ -354,3 +354,7 @@ edit("platform/src/main/java/net/lax1dude/eaglercraft/v1_8/internal/PlatformBoot
      ("	public static boolean autoTestSp() {\n		return false;", "	public static boolean autoTestSp() {\n		return Boolean.getBoolean(\"fluxus.autotest\");"))
 edit("target_lwjgl_desktop/build.gradle.kts",
      ('"-Xmx4G", "-Xms1G", "-Deagler.hosted=true",', '"-Xmx4G", "-Xms1G", "-Deagler.hosted=true", "-Dfluxus.autotest=true",'))
+# there the world belongs to another name than the one you join with, and the test needs commands
+edit(MC + "client/server/IntegratedServer.java",
+     ("      return this.getSingleplayerProfile() != null && nameAndId.name()",
+      "      return Boolean.getBoolean(\"fluxus.autotest\") || this.getSingleplayerProfile() != null && nameAndId.name()"))
