@@ -154,6 +154,8 @@ function moduleNames() {
 async function run(t) {
   const { page, wait, click, shot, until, screen } = t;
   const key = async (k, ms) => { await page.keyboard.down(k); await wait(ms || 120); await page.keyboard.up(k); await wait(300); };
+  // F and 5 together are F5 in Eaglercraft, the real F5 reloads the page
+  const view = async () => { await page.keyboard.down('f'); await wait(200); await key('5'); await page.keyboard.up('f'); await wait(300); };
   const say = async (text) => {
     await key('t'); await wait(500);
     await page.keyboard.type(text, { delay: 25 }); await wait(200);
@@ -218,9 +220,9 @@ async function run(t) {
   await say('.toggle fullbright');
   if (!(await enabled()).has('Fullbright')) problem('.toggle did not switch Fullbright on');
   await shot('07-commands');
-  await key('F5'); await wait(2500); await shot('07b-behind'); await key('F5'); await wait(2500); await shot('07c-front'); await key('F5');
+  await view(); await wait(2500); await shot('07b-behind'); await view(); await wait(2500); await shot('07c-front'); await view();
   } else {
-  await key('F5'); await wait(3000); await shot('07b-behind'); await key('F5'); await key('F5');
+  await view(); await wait(3000); await shot('07b-behind'); await view(); await view();
   }
   await key('Escape'); await wait(1500);
   await shot('08-pause');
