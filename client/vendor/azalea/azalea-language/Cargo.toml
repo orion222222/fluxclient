@@ -1,0 +1,10 @@
+[package]
+name = "azalea-language"
+description = "Translate Minecraft strings from their id."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

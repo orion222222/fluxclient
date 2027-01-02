@@ -1,0 +1,2 @@
+[default]
+extend-ignore-re = ['Hel', 'inout', 'Shs', 'shs', '"CONVERTABLE"']

@@ -1,0 +1,544 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Torch Client</title>
+
+<meta name="description" content="Unofficial Minecraft client to play in your browser">
+<meta property="og:title" content="Torch Client">
+<meta property="og:description" content="Unofficial Minecraft client to play in your browser">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Torch">
+<meta property="og:url" content="https://torchclient.com/play/">
+<link rel="canonical" href="https://torchclient.com/play/">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+  #status {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 0.75rem;
+    font: 14px ui-monospace, monospace; color: #fff; text-align: center;
+    white-space: pre-line; padding: 2rem; background: #000;
+  }
+  #label { min-height: 1.2em; }
+  #bar {
+    width: min(320px, 80vw); height: 10px;
+    border: 1px solid #fff; padding: 1px;
+  }
+  #fill { height: 100%; width: 0%; background: #fff; }
+  #pct { font-variant-numeric: tabular-nums; }
+  #console {
+    width: min(480px, 90vw); max-height: 7em; overflow: hidden;
+    font-size: 11px; line-height: 1.3; color: #888; text-align: left;
+    white-space: pre-wrap; word-break: break-all;
+  }
+
+  #status.overlay {
+    inset: auto 0 0 0; display: flex; flex-direction: column;
+    align-items: stretch; justify-content: flex-start; gap: 0;
+    padding: 0; text-align: left; white-space: normal;
+    background: rgba(0, 0, 0, 0.85); border-top: 1px solid #444;
+    max-height: 45vh; pointer-events: auto;
+  }
+  #status.overlay.quiet { display: none; }
+
+  #logbar { display: none; }
+  #status.overlay #logbar {
+    display: flex; gap: 6px; align-items: center;
+    padding: 5px 6px; border-bottom: 1px solid #333; flex: 0 0 auto;
+  }
+  #logbar button {
+    font: inherit; font-size: 11px; color: #ddd; background: #222;
+    border: 1px solid #555; border-radius: 3px; padding: 4px 8px;
+  }
+  #logbar #count { font-size: 11px; color: #888; margin-left: auto; }
+
+  #status.overlay #console {
+    width: auto; max-height: none; flex: 1 1 auto; min-height: 0;
+    padding: 4px 6px; color: #ff8;
+    overflow-y: auto; touch-action: pan-y;
+    -webkit-user-select: text; user-select: text;
+  }
+</style>
+
+<div id="status">
+  <div id="label">loading…</div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="pct">0%</div>
+  <div id="logbar">
+    <button id="copylog" type="button">Copy</button>
+    <button id="selectall" type="button">Select all</button>
+    <button id="hide" type="button">Hide</button>
+    <span id="count"></span>
+  </div>
+  <div id="console"></div>
+</div>
+<div id="stage"><canvas id="canvas" hidden></canvas></div>
+
+<script type="module">
+  import init, { start_web, take_web_assets, asset_cache_key, ships_assets, seed_mod_file, stored_assets_loaded } from "./torch-client.js";
+
+  globalThis.torchWorker = "./worker.js";
+  globalThis.torchSeedWorker = "./seed_worker.js";
+  globalThis.torchSeedWasm = "./seedcrack_wasm.wasm";
+  globalThis.torchWorldWorker = "./world_worker.js";
+  globalThis.torchWorldWasm = "./torch_world.wasm.gz";
+  globalThis.torchWorldSha256 = "";
+
+  const status = document.getElementById("status");
+  const label = document.getElementById("label");
+  const fill = document.getElementById("fill");
+  const pct = document.getElementById("pct");
+  const consoleEl = document.getElementById("console");
+  const countEl = document.getElementById("count");
+  const canvas = document.getElementById("canvas");
+
+  if (navigator.maxTouchPoints > 0) {
+    let held = { key: null, w: 0, h: 0 };
+    const hold = () => {
+      const body = document.body;
+      const key = document.fullscreenElement
+        ? window.innerWidth > window.innerHeight ? "landscape" : "portrait"
+        : null;
+      if (key !== held.key) held = { key, w: 0, h: 0 };
+      if (!key) {
+        body.style.width = body.style.height = "";
+        return;
+      }
+      held.w = Math.max(held.w, window.innerWidth);
+      held.h = Math.max(held.h, window.innerHeight);
+      body.style.width = `${held.w}px`;
+      body.style.height = `${held.h}px`;
+    };
+    window.addEventListener("resize", hold);
+    document.addEventListener("fullscreenchange", hold);
+  }
+
+  const stage = document.getElementById("stage");
+  const maxSurface = (() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return Infinity;
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return max > 0 ? max : Infinity;
+  })();
+  const fitStage = () => {
+    const w = document.body.clientWidth;
+    const h = document.body.clientHeight;
+    const k = Math.max(w, h) * devicePixelRatio / (maxSurface - 2);
+    if (!(k > 1) || w === 0 || h === 0) {
+      stage.style.width = stage.style.height = stage.style.transform = "";
+      return;
+    }
+    const sw = Math.floor(w / k);
+    const sh = Math.floor(h / k);
+    stage.style.width = `${sw}px`;
+    stage.style.height = `${sh}px`;
+    stage.style.transform = `scale(${w / sw}, ${h / sh})`;
+  };
+  fitStage();
+  new ResizeObserver(fitStage).observe(document.body);
+  const watchRatio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+    .addEventListener("change", () => { fitStage(); watchRatio(); }, { once: true });
+  watchRatio();
+
+  document.getElementById("selectall").addEventListener("click", () => {
+    const range = document.createRange();
+    range.selectNodeContents(consoleEl);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  const copyEl = document.getElementById("copylog");
+  copyEl.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(tail.join("\n"));
+      copyEl.textContent = "Copied";
+      setTimeout(() => (copyEl.textContent = "Copy"), 1500);
+    } catch {
+      document.getElementById("selectall").click();
+    }
+  });
+  let dismissed = false;
+  document.getElementById("hide").addEventListener("click", () => {
+    dismissed = true;
+    status.classList.add("quiet");
+  });
+
+  const params = new URLSearchParams(location.search);
+  const forceLog = params.get("log") === "1";
+
+  const say = (text) => { label.textContent = text; };
+
+  const CONSOLE_LINES = 1000;
+  const tail = [];
+  let undrawn = 0;
+  let drawQueued = false;
+  const drawLog = () => {
+    drawQueued = false;
+    if (status.classList.contains("quiet")) return;
+    const pinned =
+      consoleEl.scrollHeight - consoleEl.scrollTop - consoleEl.clientHeight < 24;
+    if (undrawn >= tail.length) consoleEl.replaceChildren();
+    const fresh = document.createDocumentFragment();
+    for (const line of tail.slice(tail.length - undrawn)) {
+      const row = document.createElement("div");
+      row.textContent = line;
+      fresh.append(row);
+    }
+    undrawn = 0;
+    consoleEl.append(fresh);
+    while (consoleEl.childElementCount > CONSOLE_LINES) consoleEl.firstElementChild.remove();
+    countEl.textContent = `${tail.length} line${tail.length === 1 ? "" : "s"}`;
+    if (pinned) consoleEl.scrollTop = consoleEl.scrollHeight;
+  };
+  const logTail = (line, problem) => {
+    tail.push(line);
+    if (tail.length > CONSOLE_LINES) tail.shift();
+    undrawn = Math.min(undrawn + 1, tail.length);
+    if (line.includes("= PANIC =")) dismissed = false;
+    if (problem && !dismissed) status.classList.remove("quiet");
+    if (!drawQueued && !status.classList.contains("quiet")) {
+      drawQueued = true;
+      requestAnimationFrame(drawLog);
+    }
+  };
+  const format = (args) => args.map((a) => (a instanceof Error ? a.message : String(a))).join(" ");
+  for (const [method, prefix] of [["log", ""], ["warn", "warn: "], ["error", "error: "]]) {
+    const real = console[method].bind(console);
+    console[method] = (...args) => {
+      real(...args);
+      const bevyError = method === "log" && typeof args[0] === "string" && args[0].startsWith("%cERROR");
+      logTail(prefix + format(args), method === "error" || bevyError);
+    };
+  }
+  window.addEventListener("error", (e) => logTail(`error: ${e.message}`, true));
+  window.addEventListener("unhandledrejection", (e) => logTail(`error: ${e.reason}`, true));
+  let wasmExports = null;
+  const CONTEXT_RETRY_KEY = "context-retried";
+
+  const glTrace = params.get("gltrace") === "1" ? [] : null;
+  let glCalls = 0;
+  if (glTrace && typeof WebGL2RenderingContext === "function") {
+    const short = (a) => {
+      if (a === null || a === undefined) return String(a);
+      if (typeof a === "number") return Number.isInteger(a) && a >= 0x1000 ? `0x${a.toString(16)}` : String(a);
+      if (typeof a === "string") return JSON.stringify(a.length > 24 ? `${a.slice(0, 24)}…` : a);
+      if (ArrayBuffer.isView(a)) return `${a.constructor.name}(${a.length})`;
+      return a.constructor ? a.constructor.name : typeof a;
+    };
+    const proto = WebGL2RenderingContext.prototype;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const desc = Object.getOwnPropertyDescriptor(proto, name);
+      if (!desc || typeof desc.value !== "function" || name === "constructor") continue;
+      const real = desc.value;
+      proto[name] = function (...args) {
+        glCalls++;
+        glTrace.push(`#${glCalls} ${name}(${args.map(short).join(", ")})`);
+        if (glTrace.length > 48) glTrace.shift();
+        return real.apply(this, args);
+      };
+    }
+    logTail("gltrace: recording the last 48 WebGL calls", false);
+  }
+
+  canvas.addEventListener("webglcontextlost", (e) => {
+    let heap = "unknown";
+    try { heap = `${(wasmExports.memory.buffer.byteLength / 1048576).toFixed(0)} MiB`; } catch {}
+    logTail(
+      `error: WebGL context lost (${e.statusMessage || "no reason given"}); wasm heap ${heap}, page ${document.visibilityState}`,
+      true,
+    );
+    if (glTrace) {
+      console.error(`gltrace: ${glCalls} calls before the loss, the last ${glTrace.length}:\n${glTrace.join("\n")}`);
+      return;
+    }
+    let retry = false;
+    try {
+      retry = !sessionStorage.getItem(CONTEXT_RETRY_KEY);
+      if (retry) sessionStorage.setItem(CONTEXT_RETRY_KEY, "1");
+    } catch {}
+    if (retry) {
+      logTail("reloading once to get a new context", true);
+      const reload = () => location.reload();
+      if (document.visibilityState === "visible") setTimeout(reload, 1500);
+      else document.addEventListener("visibilitychange", reload, { once: true });
+    }
+  });
+  canvas.addEventListener("webglcontextrestored", () => logTail("WebGL context restored", true));
+
+  const mb = (bytes) => (bytes / 1e6).toFixed(1);
+
+  const progress = (loaded, total) => {
+    if (total > 0) {
+      const p = Math.min(100, Math.round((loaded / total) * 100));
+      fill.style.width = `${p}%`;
+      pct.textContent = `${p}% (${mb(loaded)}/${mb(total)} MB)`;
+    } else {
+      fill.style.width = "100%";
+      pct.textContent = `${mb(loaded)} MB`;
+    }
+  };
+
+  const DB = "torch-client";
+  const STORE = "assets";
+
+  const connections = new Map();
+  function openDb(name, store) {
+    if (!connections.has(name)) {
+      connections.set(name, new Promise((resolve, reject) => {
+        const request = indexedDB.open(name, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(store);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      }));
+    }
+    return connections.get(name);
+  }
+
+  async function idb(mode, run, name = DB, store = STORE) {
+    const db = await openDb(name, store);
+    return new Promise((resolve, reject) => {
+      const request = run(db.transaction(store, mode).objectStore(store));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function storedAssets() {
+    try {
+      const key = asset_cache_key();
+      for (const stale of await idb("readonly", (store) => store.getAllKeys())) {
+        if (stale === key) continue;
+        await idb("readwrite", (store) => store.delete(stale));
+        console.info(`dropped the stored assets for ${stale}`);
+      }
+      const blob = await idb("readonly", (store) => store.get(key));
+      if (!blob) return null;
+      const stream = new Blob([blob]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) {
+      console.warn("stored assets unreadable:", e);
+      return null;
+    }
+  }
+
+  window.clearStoredAssets = async () => {
+    try {
+      await window.torchSounds.clear();
+    } catch (e) {
+      console.warn("could not clear the stored sounds:", e);
+    }
+    await dropArchive();
+  };
+
+  async function dropArchive() {
+    try {
+      await idb("readwrite", (store) => store.clear());
+      console.info("cleared the stored assets");
+    } catch (e) {
+      console.warn("could not clear the stored assets:", e);
+    }
+    location.reload();
+  }
+
+  window.keepStoredAssets = () => keepAssets();
+
+  window.keepStoredAssetsAndReload = async () => {
+    if (await keepAssets()) location.reload();
+  };
+
+  const SOUNDS_DB = "torch-client-sounds";
+  const SOUNDS_STORE = "files";
+
+  function sounds(mode, run) {
+    return idb(mode, run, SOUNDS_DB, SOUNDS_STORE);
+  }
+
+  window.torchSounds = {
+    get: (key) => sounds("readonly", (store) => store.get(key)),
+    keys: () => sounds("readonly", (store) => store.getAllKeys()),
+    clear: () => sounds("readwrite", (store) => store.clear()),
+    put: async (key, value) => {
+      const db = await openDb(SOUNDS_DB, SOUNDS_STORE);
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction(SOUNDS_STORE, "readwrite");
+        transaction.objectStore(SOUNDS_STORE).put(value, key);
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+      });
+    },
+    remove: (keys) => sounds("readwrite", (store) => keys.map((key) => store.delete(key)).pop()),
+  };
+
+  const MODS_DB = "torch-client-mods";
+  const MODS_STORE = "files";
+
+  function keepMod(run) {
+    idb("readwrite", run, MODS_DB, MODS_STORE).catch((e) => console.warn("could not keep a mod file:", e));
+  }
+
+  window.torchModFiles = {
+    put: (path, bytes) => keepMod((store) => store.put(bytes, path)),
+    mkdir: (path) => keepMod((store) => store.put(null, path)),
+    remove: (path) => keepMod((store) => {
+      store.delete(IDBKeyRange.bound(`${path}/`, `${path}/￿`));
+      return store.delete(path);
+    }),
+  };
+
+  async function restoreMods() {
+    try {
+      const keys = await idb("readonly", (store) => store.getAllKeys(), MODS_DB, MODS_STORE);
+      const values = await idb("readonly", (store) => store.getAll(), MODS_DB, MODS_STORE);
+      for (let i = 0; i < keys.length; i++) seed_mod_file(keys[i], values[i] ?? undefined);
+      if (keys.length) console.info(`restored ${keys.length} kept mod entries`);
+    } catch (e) {
+      console.warn("kept mods unreadable:", e);
+    }
+  }
+
+  const RETRY_KEY = "assets-retried";
+  function mayRetry() {
+    try {
+      if (sessionStorage.getItem(RETRY_KEY)) return false;
+      sessionStorage.setItem(RETRY_KEY, "1");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function keepAssets() {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const bytes = take_web_assets();
+    if (!bytes) return false;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+      const packed = await new Response(stream).blob();
+      const key = asset_cache_key();
+      await idb("readwrite", (store) => store.put(packed, key));
+      console.info(`stored ${(packed.size / 1048576).toFixed(1)} MB of assets as ${key}`);
+      return true;
+    } catch (e) {
+      console.warn("could not store the assets:", e);
+      return false;
+    }
+  }
+
+  async function fetchWithProgress(url, onProgress) {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`${url}: HTTP ${response.status}`);
+    }
+    const total = Number(response.headers.get("content-length")) || 0;
+    if (!response.body) {
+      const buffer = await response.arrayBuffer();
+      onProgress(buffer.byteLength, total);
+      return buffer;
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.length;
+      onProgress(loaded, total);
+    }
+    const buffer = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      buffer.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return buffer.buffer;
+  }
+
+  const MODULE = "torch-client_bg.wasm.gz";
+  const MODULE_BASE = "torch-client_bg.wasm";
+
+  async function fetchModule(onProgress) {
+    let packed = null;
+    let failure = null;
+    for (const name of new Set([MODULE, `${MODULE_BASE}.gz`, MODULE_BASE])) {
+      packed = await fetchWithProgress(`./${name}`, onProgress).catch((e) => {
+        failure = e;
+        return null;
+      });
+      if (packed) break;
+    }
+    if (!packed) throw failure;
+    const head = new Uint8Array(packed, 0, Math.min(2, packed.byteLength));
+    if (head[0] !== 0x1f || head[1] !== 0x8b) {
+      return packed;
+    }
+    say("decompressing the client…");
+    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream, { headers: { "Content-Type": "application/wasm" } });
+  }
+
+  const user = params.get("user") ?? "";
+  const server = params.get("server") ?? "";
+
+  try {
+    say("loading the client…");
+    wasmExports = await init({ module_or_path: await fetchModule(progress) });
+
+    say("downloading assets…");
+    progress(0, 1);
+    let assets = await storedAssets();
+    const fromStore = assets !== null;
+    if (assets) {
+      say(`using the ${(assets.length / 1048576).toFixed(1)} MB stored earlier…`);
+    } else if (ships_assets()) {
+      const assetBytes = await fetchWithProgress("./assets.bin", progress).catch(() => null);
+      assets = assetBytes ? new Uint8Array(assetBytes) : new Uint8Array();
+    } else {
+      assets = new Uint8Array();
+    }
+
+    await restoreMods();
+
+    say("initializing client, this may take a moment…");
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+
+    canvas.hidden = false;
+    try {
+      start_web(assets, user, server);
+    } catch (e) {
+      let rejected = true;
+      try { rejected = !stored_assets_loaded(); } catch {}
+      if (fromStore && rejected && mayRetry()) {
+        console.warn("the stored assets did not start the client; clearing them", e);
+        await dropArchive();
+        await new Promise(() => {});
+      }
+      throw e;
+    }
+    label.remove();
+    document.getElementById("bar").remove();
+    pct.remove();
+    status.classList.add("overlay");
+    if (!forceLog) status.classList.add("quiet");
+  } catch (e) {
+    canvas.hidden = true;
+    say(`failed to start:\n\n${e}\n\nThe browser console has the detail.`);
+    throw e;
+  }
+
+  window.addEventListener("beforeunload", (event) => {
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
+  document.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text") ?? "";
+    if (text) {
+      import("./torch-client.js").then((m) => m.on_paste?.(text));
+    }
+  });
+</script>
