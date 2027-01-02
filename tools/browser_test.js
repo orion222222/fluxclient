@@ -38,6 +38,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   page.on('console', (m) => {
     const t = m.text();
     lines.push(m.type() + ' ' + t);
+    const f = /FLUXUSTEST (.*)/.exec(t);
+    if (f) { report(f[1].trim()); return; }
     if (/\[FluxusXP\]/.test(t)) { problem(t.slice(0, 500)); return; }
     if (m.type() === 'error') {
       const id = t.replace(/\d+/g, '#').slice(0, 120);
@@ -45,6 +47,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (seen[id] === 1 && Object.keys(seen).length < 25) note('console error: ' + t.slice(0, 260));
     }
   });
+  // what the client itself reports, see src/net/fluxus/util/SelfTest.java
+  let screen = '', finished = false, pictures = [], lastLine = Date.now();
+  const report = (l) => {
+    lastLine = Date.now();
+    if (l.startsWith('screen ')) { screen = l.slice(7); return; }
+    if (l.startsWith('picture ')) { pictures.push(l.slice(8)); return; }
+    if (l.startsWith('done ')) finished = true;
+    if (/^(FAIL|ERROR) /.test(l)) problem(l.slice(0, 400)); else note(l);
+  };
   const shot = async (name) => {
     const png = await page.screenshot({ path: path.join(out, name + '.png'), timeout: 120000 });
     const s = await page.evaluate(async (b64) => {
@@ -86,16 +97,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     return '';
   }).catch((e) => 'unreadable ' + e);
   const enabled = async () => new Set([...(await config()).matchAll(/^(.+)\.enabled=1$/gm)].map((m) => m[1]));
-  const modules = [];
-  const src = path.join(__dirname, '..', 'src', 'net', 'fluxus', 'hacks');
-  for (const f of fs.readdirSync(src)) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/(?:super|Switch)\("(\w+)", "/g)) modules.push(m[1]);
-  for (const m of fs.readFileSync(path.join(src, '..', 'FluxusClient.java'), 'utf8').matchAll(/Switch\("(\w+)", "/g)) modules.push(m[1]);
-  note(modules.length + ' modules in the source');
-
   let ready = false;
   for (let i = 0; i < 24 && !ready; i++) {
     await wait(10000);
     if (i % 6 === 0) await shot('02-wait-' + i);
+    if (screen !== 'none') { if (i > 6) await key('Escape'); continue; }
     // in a world this opens the chat and the command answers by writing the settings
     await say('.toggle fullbright');
     ready = (await config()).includes('Fullbright.enabled=');
@@ -103,7 +109,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!ready) { problem('no world, or commands do not work'); await shot('03-no-world'); return browser.close(); }
   note('the world runs and commands work');
   if (!(await enabled()).has('Fullbright')) await say('.toggle fullbright');
-  await say('/gamemode creative'); await say('/time set day');
   await wait(3000);
   const w = await shot('03-world');
   if (w.lit < 10) problem('the world is almost black');
@@ -117,25 +122,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await say('.help'); await wait(1000);
   await shot('06-commands');
 
-  await say('/summon zombie ^ ^ ^4 {NoAI:1b}'); await say('/summon cow ^2 ^ ^6 {NoAI:1b}');
-  for (const n of modules.filter((x) => !['Panic', 'Fullbright', 'HUD'].includes(x))) {
-    const before = problems.length;
-    await say('.toggle ' + n);
-    await key('w', 700); await key('Space', 300); await wait(500);
-    if (['Killaura', 'MobESP', 'OreESP', 'Freecam', 'FakePlayer', 'Chams', 'Tracers'].includes(n)) { await wait(2500); await shot('m-' + n); }
-    await say('.toggle ' + n);
-    if (problems.length > before) note('  ^ while testing ' + n);
-    const j = await journal();
-    if (j.state !== 'running') { problem('the game stopped while testing ' + n + ': ' + JSON.stringify(j).slice(0, 600)); break; }
+  if (screen !== 'none') { note('screen is still ' + screen); await key('Escape'); await wait(1500); }
+  await say('.selftest');
+  const end = Date.now() + 40 * 60000;
+  while (!finished && Date.now() < end && Date.now() - lastLine < 180000) {
+    if (pictures.length) await shot('p-' + pictures.shift()); else await wait(500);
+    const k = await journal();
+    if (k.state !== 'running') { problem('the game stopped: ' + JSON.stringify(k).slice(0, 800)); break; }
   }
-  note('every module was switched on and off');
-  for (const n of modules) if (n !== 'Panic') await say('.toggle ' + n);
-  await key('w', 1500); await wait(8000);
-  const on = await enabled();
-  note('together: ' + on.size + ' on, not on: ' + modules.filter((n) => !on.has(n)).join(', '));
-  await shot('07-together');
+  if (!finished) { problem('the self test did not finish'); await shot('07-stuck'); }
+  for (const n of ['fullbright', 'killaura', 'flight', 'playeresp']) await say('.toggle ' + n);
   await say('.panic'); await wait(2000);
-  note('after .panic: ' + [...(await enabled())].join(', '));
+  note('on after .panic: ' + [...(await enabled())].join(', '));
   await shot('08-end');
   const j = await journal();
   note('end: ' + JSON.stringify(j).slice(0, 400));

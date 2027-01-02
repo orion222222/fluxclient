@@ -22,6 +22,7 @@ import net.fluxus.hacks.TeamHacks;
 import net.fluxus.module.Mod;
 import net.fluxus.setting.Setting;
 import net.fluxus.util.Keys;
+import net.fluxus.util.SelfTest;
 import net.fluxus.util.Targeting;
 import net.lax1dude.eaglercraft.v1_8.EagRuntime;
 import net.minecraft.client.Minecraft;
@@ -295,6 +296,7 @@ public final class FluxusClient {
 		if (!ready || mc.level == null || mc.player == null) {
 			return;
 		}
+		SelfTest.tick();
 		if (openEditor) {
 			openEditor = false;
 			mc.gui.setScreen(new HudEditor(null));
@@ -1030,6 +1032,8 @@ public final class FluxusClient {
 			} else {
 				chat("config save|load|list <name>");
 			}
+		} else if (c.equals("selftest") && SelfTest.start()) {
+			// only in the browser test
 		} else if (c.equals("hud")) {
 			openEditor = true;
 		} else if (c.equals("panic")) {

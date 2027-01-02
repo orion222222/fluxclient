@@ -165,7 +165,10 @@ for page in ("target_teavm/src/web/index.html", "target_teavm_wasm_gc/src/web/in
     edit(page, ("<title>Eaglercraft 26.2 u2</title>", "<title>FluxusXP 26.2</title>"))
 edit(MC + "client/gui/screens/worldselection/CreateWorldScreen.java",
      ("         autoTestCreated = true;\n         this.onCreate();",
-      "         autoTestCreated = true;\n         this.uiState.setAllowCommands(true);\n         this.onCreate();"))
+      "         autoTestCreated = true;\n         this.uiState.setAllowCommands(true);\n"
+      "         for (WorldCreationUiState.WorldTypeEntry type : this.uiState.getNormalPresetList()) {\n"
+      "            if (type.preset() != null && type.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) {\n"
+      "               this.uiState.setWorldType(type);\n               break;\n            }\n         }\n\n         this.onCreate();"))
 
 # ------------------------------------------------------------------ combat
 edit(MC + "client/multiplayer/MultiPlayerGameMode.java",
@@ -340,3 +343,8 @@ edit(MC + "client/renderer/entity/LivingEntityRenderer.java",
       f"      if ({F}showsServerView(entity)) {{\n"
       f"         state.yRot = Mth.wrapDegrees({F}serverYaw() - state.bodyRot);\n"
       f"         state.xRot = {F}serverPitch();\n      }}\n\n"))
+
+# our own HUD shows the frames per second already
+edit(MC + "client/gui/components/DebugScreenOverlay.java",
+     ("	private void extractCompactPerformance(final GuiGraphicsExtractor graphics) {\n",
+      f"	private void extractCompactPerformance(final GuiGraphicsExtractor graphics) {{\n		if ({F}on(\"HUD\")) {{\n			return;\n		}}\n\n"))

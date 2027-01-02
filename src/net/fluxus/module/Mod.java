@@ -236,6 +236,7 @@ public abstract class Mod {
 		}
 		System.err.println("[FluxusXP] " + name + " hit an error and was disabled: " + t);
 		net.fluxus.FluxusClient.log(name + " FAILED: " + t);
+		net.fluxus.util.SelfTest.failed(name + ": " + t);
 		boolean was = enabled;
 		enabled = false;
 		if (was) {
