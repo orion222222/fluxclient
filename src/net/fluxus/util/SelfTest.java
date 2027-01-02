@@ -198,6 +198,7 @@ public final class SelfTest {
 		for (int i = 0; i < step.commands.length; ++i) {
 			command(step.commands[i]);
 		}
+		command("experience set @s 0 points");
 		command("experience set @s " + (index + 1) + " levels");
 		mc.player.getInventory().setSelectedSlot(0);
 		prepared = true;
@@ -303,7 +304,8 @@ public final class SelfTest {
 		};
 	}
 
-	private static final String ZOMBIE = "summon zombie 0.5 -60 3.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}";
+	/** a husk: zombies burn in the daylight, and that would look like a hit */
+	private static final String ZOMBIE = "summon husk 0.5 -60 3.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}";
 
 	private static void fill() {
 		KeyMapping fwd = mc.options.keyUp;
@@ -325,27 +327,30 @@ public final class SelfTest {
 
 		// movement
 		add("Flight climbs", c(), then(on("Flight"), hold(jump)), t -> bool(mc.player.getY() > -54.0D));
-		add("Flight hovers", c("tp @s 0.5 -52 0.5"), on("Flight"), t -> t < 30 ? null
-				: (mc.player.getY() > -52.1D ? OK : "sank to " + where()));
-		add("CreativeFlight", c("tp @s 0.5 -52 0.5"), () -> {
-			on("CreativeFlight").run();
-			mc.player.getAbilities().mayfly = true;
+		add("Flight hovers", c(), then(on("Flight"), () -> command("tp @s 0.5 -50 0.5")), SelfTest::hovers);
+		add("CreativeFlight", c(), then(on("CreativeFlight"), () -> command("tp @s 0.5 -50 0.5")), t -> {
 			mc.player.getAbilities().flying = true;
-		}, t -> t < 30 ? null : (mc.player.getY() > -52.5D ? OK : "sank to " + where()));
-		add("NoFall", c("tp @s 0.5 -46 0.5"), on("NoFall"), t -> !mc.player.onGround() || mc.player.getY() > -59.9D || t < 60 ? null
-				: (mc.player.getHealth() >= 20.0F ? OK : "hurt: " + where()));
-		add("fall without NoFall", c("tp @s 0.5 -46 0.5"), () -> {
-		}, t -> !mc.player.onGround() || mc.player.getY() > -59.9D || t < 60 ? null
-				: (mc.player.getHealth() < 20.0F ? OK : "no damage, so the NoFall test proves nothing"));
-		add("Glide", c("tp @s 0.5 -46 0.5"), on("Glide"), t -> t < 30 ? null
-				: (mc.player.getDeltaMovement().y > -0.2D && !mc.player.onGround() ? OK : "falls with " + mc.player.getDeltaMovement().y));
+			return hovers(t);
+		});
+		add("NoFall", c(), then(on("NoFall"), () -> command("tp @s 0.5 -46 0.5")),
+				t -> landed() ? (mc.player.getHealth() >= 20.0F ? OK : "hurt: " + where()) : null);
+		add("fall without NoFall", c(), () -> command("tp @s 0.5 -46 0.5"),
+				t -> landed() ? (mc.player.getHealth() < 20.0F ? OK : "no damage, so the NoFall test proves nothing") : null);
+		add("Glide", c(), then(on("Glide"), () -> command("tp @s 0.5 -46 0.5")), t -> {
+			if (a == 0.0D) {
+				a = mc.player.getY() > -50.0D ? (double) t : 0.0D;
+				return null;
+			}
+			double v = mc.player.getY() - mc.player.yo;
+			return (double) t < a + 30.0D ? null : (v < -0.05D && v > -0.15D ? OK : "falls " + v + " per tick at " + where());
+		});
 		add("SpeedHack", c(), then(on("SpeedHack"), hold(fwd)), t -> {
 			b = Math.max(b, mc.player.getZ() - a);
 			a = mc.player.getZ();
 			return t < 3 ? zero() : (b > 0.45D ? OK : (t > 20 ? "only " + b + " blocks per tick" : null));
 		});
 		add("Step", c("fill -2 -60 3 2 -60 6 stone"), then(on("Step"), hold(fwd)), t -> {
-			b = Math.max(b, mc.player.getY());
+			b = t == 1 ? -60.0D : Math.max(b, mc.player.getY());
 			return mc.player.getZ() > 3.4D ? (b < -58.95D ? OK : "jumped to " + b) : null;
 		});
 		add("Spider", c("fill -3 -60 3 3 -50 3 stone"), then(on("Spider"), hold(fwd)), t -> bool(mc.player.getY() > -56.0D));
@@ -366,7 +371,7 @@ public final class SelfTest {
 				: bool(mc.player.getZ() > 5.5D));
 		add("NoWeb", c("fill -1 -60 2 1 -59 9 cobweb"), then(on("NoWeb"), hold(fwd)), t -> mc.player.getZ() > 6.0D ? OK
 				: (t > 60 ? "stuck at " + where() : null));
-		add("NoSlowdown", c("give @s bread 3", "effect give @s hunger 1 255"), () -> {
+		add("NoSlowdown", c("give @s golden_apple 3"), () -> {
 			on("NoSlowdown").run();
 			fwd.setDown(true);
 			mc.options.keyUse.setDown(true);
@@ -376,7 +381,7 @@ public final class SelfTest {
 			a = mc.player.getZ();
 			return t < 20 ? null : (!mc.player.isUsingItem() ? "not eating" : (v > 0.15D ? OK : "only " + v + " blocks per tick"));
 		});
-		add("AntiPush", c(ZOMBIE.replace("3.5", "0.9")), on("AntiPush"), t -> t < 30 ? null
+		add("AntiPush", c(), then(on("AntiPush"), () -> command(ZOMBIE.replace("3.5", "0.9"))), t -> zombie() == null || ++a < 30.0D ? null
 				: (Math.abs(mc.player.getX() - 0.5D) + Math.abs(mc.player.getZ() - 0.5D) < 0.05D ? OK : "pushed to " + where()));
 		add("HoleSnap", c("fill 2 -62 -1 4 -62 1 obsidian", "fill 2 -61 -1 4 -61 1 obsidian", "setblock 3 -61 0 air"), on("HoleSnap"),
 				t -> bool(mc.player.getX() > 3.2D && mc.player.getY() < -60.5D));
@@ -408,7 +413,7 @@ public final class SelfTest {
 				t -> bool(mc.player.getOffhandItem().getItem() == Items.TOTEM_OF_UNDYING));
 		add("AntiKnockback", c(ZOMBIE), on("AntiKnockback"), t -> {
 			if (t == 1) {
-				command("damage @s 2 minecraft:mob_attack by @e[type=zombie,limit=1]");
+				command("damage @s 2 minecraft:mob_attack by @e[type=husk,limit=1]");
 			}
 			if (mc.player.getHealth() >= 20.0F) {
 				return null;
@@ -430,7 +435,7 @@ public final class SelfTest {
 					String s = hurt();
 					return s == null ? null : (a > 0.0D ? s : "hurt, but no crystal was seen");
 				});
-		add("AutoGapple", c("give @s stone 1", "give @s golden_apple 3", "damage @s 14"), on("AutoGapple"),
+		add("AutoGapple", c("give @s stone 1", "give @s golden_apple 3"), then(on("AutoGapple"), () -> command("damage @s 14")),
 				t -> bool(mc.player.hasEffect(MobEffects.ABSORPTION)));
 		add("AutoXP", c("give @s experience_bottle 8",
 				"item replace entity @s armor.chest with diamond_chestplate[damage=400,enchantments={mending:1}]"), on("AutoXP"),
@@ -477,7 +482,12 @@ public final class SelfTest {
 		add("FakePlayer", c(), on("FakePlayer"), t -> t < 10 ? null : (mc.level.getEntity(-7331) != null ? OK : "no body in the world"));
 		add("Timer", c(), then(on("Timer"), hold(fwd)), t -> t < 40 ? null
 				: ((double) (System.currentTimeMillis() - since) < 1800.0D ? OK : "40 ticks took " + (System.currentTimeMillis() - since) + " ms"));
-		add("AutoRespawn", c("kill @s"), on("AutoRespawn"), t -> bool(!mc.player.isDeadOrDying()));
+		add("AutoRespawn", c(), then(on("AutoRespawn"), () -> command("kill @s")), t -> {
+			if (mc.player.isDeadOrDying()) {
+				a = 1.0D;
+			}
+			return bool(a == 1.0D && !mc.player.isDeadOrDying());
+		});
 
 		// pictures
 		add("picture sky", c("tp @s 0.5 -60 0.5 0 -25"), () -> {
@@ -491,10 +501,32 @@ public final class SelfTest {
 			on("FakePlayer", "NameTags", "PlayerESP").run();
 			mc.player.setPos(0.5D, -60.0D, -3.5D);
 		}, picture("fakeplayer"));
-		add("picture killaura", c(ZOMBIE, "effect give @e[type=zombie] resistance 60 4 true"), on("Killaura"), picture("killaura"));
+		add("picture killaura", c(ZOMBIE, "effect give @e[type=husk] resistance 60 4 true"), on("Killaura"), picture("killaura"));
 		add("picture chams", c(ZOMBIE.replace("3.5", "7.5"), "fill -6 -60 5 6 -57 5 stone"), then(() -> FluxusClient.onChat(".set chams mobs true"), on("Chams")), picture("chams"));
 		add("picture cape", c(), () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK), picture("cape"));
 		add("picture trajectories", c("give @s bow", "tp @s 0.5 -60 0.5 0 -20", "fill -6 -60 12 6 -50 12 stone"), on("Trajectories", "HoleESP", "BlockHighlight"), picture("trajectories"));
+	}
+
+	/** up in the air, then still there 30 ticks later */
+	private static String hovers(int t) {
+		if (a == 0.0D) {
+			if (mc.player.getY() > -56.0D) {
+				a = (double) t;
+				b = mc.player.getY();
+			}
+			return null;
+		}
+		return (double) t < a + 30.0D ? null : (mc.player.getY() > b - 0.5D ? OK : "sank from " + b + " to " + where());
+	}
+
+	/** you were up in the air and have been on the floor for a while, so the damage had time to arrive */
+	private static boolean landed() {
+		if (a == 0.0D) {
+			a = mc.player.getY() > -50.0D ? 1.0D : 0.0D;
+		} else if (mc.player.onGround() && mc.player.getY() < -59.9D) {
+			b += 1.0D;
+		}
+		return b > 30.0D;
 	}
 
 	private static String zero() {
