@@ -5,6 +5,8 @@
  */
 package net.fluxus.hacks;
 
+import java.util.List;
+
 import net.fluxus.FluxusClient;
 import net.fluxus.gui.ClickGui;
 import net.fluxus.module.Category;
@@ -12,12 +14,14 @@ import net.fluxus.module.Mod;
 import net.fluxus.setting.BoolSetting;
 import net.fluxus.setting.ModeSetting;
 import net.fluxus.setting.NumSetting;
+import net.fluxus.util.Holes;
 import net.fluxus.util.MoveUtil;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -645,6 +649,59 @@ public final class MovementHacks {
 			// letters typed into a search or name box are not movement keys
 			return s instanceof AbstractContainerScreen && !(s instanceof AnvilScreen)
 					&& !(s.getFocused() instanceof EditBox);
+		}
+	}
+
+	public static final class HoleSnap extends Mod {
+		private final NumSetting range = add(new NumSetting("Range", 4.0D, 1.0D, 8.0D, 1.0D));
+		private final NumSetting speed = add(new NumSetting("Speed", 0.28D, 0.1D, 0.6D, 0.02D)
+				.describe("Blocks per tick. 0.28 is sprinting speed."));
+		private BlockPos goal;
+		private int ticks;
+
+		public HoleSnap() {
+			super("HoleSnap", "Walks you into the nearest safe hole, then turns off", Category.MOVEMENT);
+			sessionOnly = true;
+		}
+
+		@Override
+		public void onEnable() {
+			goal = null;
+			ticks = 0;
+			double best = Double.MAX_VALUE;
+			List<BlockPos> holes = Holes
+					.around(mc.player.blockPosition(), range.getI(), 3, 0);
+			for (int i = 0; i < holes.size(); ++i) {
+				double d = mc.player.distanceToSqr(Vec3.atCenterOf(holes.get(i)));
+				if (d < best) {
+					best = d;
+					goal = holes.get(i);
+				}
+			}
+			if (goal == null) {
+				FluxusClient.chat("no hole within " + range.display() + " blocks");
+				setEnabled(false);
+			}
+		}
+
+		@Override
+		public void onNewPlayer() {
+			setEnabled(false);
+		}
+
+		@Override
+		public void onPreUpdate() {
+			LocalPlayer p = mc.player;
+			double dx = (double) goal.getX() + 0.5D - p.getX();
+			double dz = (double) goal.getZ() + 0.5D - p.getZ();
+			double dist = Math.sqrt(dx * dx + dz * dz);
+			if (++ticks > 60 || dist < 0.1D && p.getY() < (double) goal.getY() + 0.3D) {
+				MoveUtil.setFlat(p, 0.0D, 0.0D);
+				setEnabled(false);
+				return;
+			}
+			double v = Math.min(speed.get(), dist);
+			MoveUtil.setFlat(p, dist < 0.001D ? 0.0D : dx / dist * v, dist < 0.001D ? 0.0D : dz / dist * v);
 		}
 	}
 

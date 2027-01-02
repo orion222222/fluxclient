@@ -10,6 +10,8 @@ import net.fluxus.FluxusClient;
 import net.fluxus.module.Category;
 import net.fluxus.module.Mod;
 import net.fluxus.setting.BoolSetting;
+import net.fluxus.setting.NumSetting;
+import net.fluxus.util.Explosions;
 import net.fluxus.util.Targeting;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.component.DataComponents;
@@ -42,6 +44,10 @@ public final class TeamHacks {
 				.describe("Players wearing leather armor dyed like yours, as in BedWars."));
 		private final BoolSetting ownHits = add(new BoolSetting("Block my own hits", true)
 				.describe("Your own clicks don't hurt friends and teammates either."));
+		private final BoolSetting blasts = add(new BoolSetting("Protect from blasts", true)
+				.describe("CrystalAura and BedBomber hold back when the blast would hurt a friend or teammate."));
+		private final NumSetting maxBlast = add(new NumSetting("Max blast damage", 2.0D, 0.0D, 20.0D, 0.5D)
+				.describe("How much a friend or teammate may take from such a blast."));
 		private final BoolSetting middle = add(new BoolSetting("Middle click friends", true)
 				.describe("Look at a player and middle click to add or remove a friend."));
 
@@ -113,6 +119,22 @@ public final class TeamHacks {
 
 		public boolean blocksHit(Entity e) {
 			return ownHits.get() && FluxusClient.isProtected(e);
+		}
+
+		/** false if a blast at c would hurt a friend or teammate too much */
+		public boolean allowsBlast(Vec3 c, float size) {
+			if (!blasts.get()) {
+				return true;
+			}
+			for (Player p : mc.level.players()) {
+				// the cheap upper bound first; 1.5 is the hard difficulty factor
+				if (Explosions.raw(c, size, p, 0.0D, 0.0D) * 1.5D > maxBlast.get() && FluxusClient.isProtected(p)
+						&& Targeting.isAttackable(mc.player, p)
+						&& Explosions.damage(c, size, p, 0.0D, 0.0D) > maxBlast.get()) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		/** true if the click was used up */

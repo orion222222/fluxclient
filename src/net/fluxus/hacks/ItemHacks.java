@@ -130,7 +130,7 @@ public final class ItemHacks {
 		}
 
 		private boolean shouldEat() {
-			if (mc.player.getAbilities().instabuild || !mc.player.canEat(false) || mc.gui.screen() != null
+			if (FluxusClient.autoGapple.isEating() || mc.player.getAbilities().instabuild || !mc.player.canEat(false) || mc.gui.screen() != null
 					|| mc.player.getHealth() <= 0.0F || !walking.get() && MoveUtil.isMoving(mc.player)) {
 				return false;
 			}
@@ -253,7 +253,7 @@ public final class ItemHacks {
 				--reel;
 			}
 			// eating needs the hand
-			if (mc.gui.screen() != null || FluxusClient.autoEat.isEating()
+			if (mc.gui.screen() != null || FluxusClient.autoEat.isEating() || FluxusClient.autoGapple.isEating()
 					|| !holdRod()) {
 				return;
 			}

@@ -63,7 +63,7 @@ public final class CombatHacks {
 		}
 	}
 
-	static int level(ItemStack s, ResourceKey<Enchantment> enchantment) {
+	public static int level(ItemStack s, ResourceKey<Enchantment> enchantment) {
 		for (Object2IntMap.Entry<Holder<Enchantment>> e : s.getEnchantments().entrySet()) {
 			if (e.getKey().is(enchantment)) {
 				return e.getIntValue();
@@ -582,7 +582,7 @@ public final class CombatHacks {
 		}
 
 		public void select(Entity target) {
-			if (!isEnabled() || FluxusClient.autoEat.isEating()
+			if (!isEnabled() || FluxusClient.autoEat.isEating() || FluxusClient.autoGapple.isEating()
 					|| mc.player.isUsingItem() && mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) {
 				// switching now would cancel the meal or the bow shot
 				return;

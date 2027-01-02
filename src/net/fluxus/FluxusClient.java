@@ -10,7 +10,9 @@ import net.fluxus.gui.ClickGui;
 import net.fluxus.gui.Hud;
 import net.fluxus.gui.HudEditor;
 import net.fluxus.gui.Pen;
+import net.fluxus.hacks.BlockHacks;
 import net.fluxus.hacks.CombatHacks;
+import net.fluxus.hacks.CrystalHacks;
 import net.fluxus.hacks.ItemHacks;
 import net.fluxus.hacks.MovementHacks;
 import net.fluxus.hacks.RenderHacks;
@@ -24,6 +26,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -68,6 +71,9 @@ public final class FluxusClient {
 	public static CombatHacks.Hitbox hitbox;
 	public static CombatHacks.AutoSword autoSword;
 	public static TeamHacks.Teams teams;
+	public static CrystalHacks.AutoGapple autoGapple;
+	public static BlockHacks.FastBreak fastBreak;
+	public static BlockHacks.AutoTool autoTool;
 	public static RenderHacks.Fullbright fullbright;
 	public static RenderHacks.HudMod hud;
 	public static RenderHacks.NameTags nameTags;
@@ -132,6 +138,12 @@ public final class FluxusClient {
 		register(autoSword = new CombatHacks.AutoSword());
 		register(new CombatHacks.AutoArmor());
 		register(new CombatHacks.AutoTotem());
+		register(new CrystalHacks.CrystalAura());
+		register(new CrystalHacks.Surround());
+		register(new CrystalHacks.HoleFiller());
+		register(new CrystalHacks.BedBomber());
+		register(autoGapple = new CrystalHacks.AutoGapple());
+		register(new CrystalHacks.AutoXP());
 
 		register(new MovementHacks.Flight());
 		register(new MovementHacks.CreativeFlight());
@@ -159,6 +171,7 @@ public final class FluxusClient {
 		register(noSlowdown = new MovementHacks.NoSlowdown());
 		register(noWeb = new MovementHacks.NoWeb());
 		register(new MovementHacks.InvWalk());
+		register(new MovementHacks.HoleSnap());
 		register(gotoMod = new MovementHacks.Goto());
 
 		register(fullbright = new RenderHacks.Fullbright());
@@ -182,6 +195,11 @@ public final class FluxusClient {
 		register(hud = new RenderHacks.HudMod());
 
 		register(new ItemHacks.FastPlace());
+		register(fastBreak = new BlockHacks.FastBreak());
+		register(autoTool = new BlockHacks.AutoTool());
+		register(new BlockHacks.AutoMine());
+		register(new BlockHacks.Nuker());
+		register(new BlockHacks.ScaffoldWalk());
 		register(autoEat = new ItemHacks.AutoEat());
 		register(new ItemHacks.Replenish());
 		register(new ItemHacks.AutoSteal());
@@ -420,6 +438,23 @@ public final class FluxusClient {
 	/** true if the middle click was used up */
 	public static boolean middleClick() {
 		return ready && on(teams) && Minecraft.getInstance().player != null && teams.middleClick();
+	}
+
+	/** false if Teams says that a blast there would hurt a friend or teammate */
+	public static boolean blastAllowed(Vec3 c, float size) {
+		return !on(teams) || teams.allowsBlast(c, size);
+	}
+
+	/** before a block is hit */
+	public static void onMine(BlockPos pos) {
+		if (ready && autoTool != null) {
+			autoTool.equip(pos);
+		}
+	}
+
+	/** the progress at which a block counts as broken, 1 without FastBreak */
+	public static float breakAt() {
+		return on(fastBreak) ? fastBreak.threshold() : 1.0F;
 	}
 
 	public static double reach(double vanilla) {

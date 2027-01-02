@@ -298,3 +298,12 @@ edit(MC + "client/renderer/SkyRenderer.java",
    private void renderSun(final float rainBrightness, final PoseStack poseStack) {
 """),
      ("   public void close() {\n", "   public void close() {\n      this.fluxusBuffer.close();\n"))
+
+# ------------------------------------------------------------------ breaking blocks
+edit(MC + "client/multiplayer/MultiPlayerGameMode.java",
+     ("   private int destroyDelay;", "   public int destroyDelay;"),
+     ("   public boolean startDestroyBlock(final BlockPos pos, final Direction direction) {\n",
+      f"   public boolean startDestroyBlock(final BlockPos pos, final Direction direction) {{\n      {F}onMine(pos);\n"),
+     ("   public boolean continueDestroyBlock(final BlockPos pos, final Direction direction) {\n",
+      f"   public boolean continueDestroyBlock(final BlockPos pos, final Direction direction) {{\n      {F}onMine(pos);\n"),
+     ("         if (this.destroyProgress >= 1.0F) {", f"         if (this.destroyProgress >= {F}breakAt()) {{"))
