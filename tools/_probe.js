@@ -304,15 +304,11 @@ async function probe(t) {
     await until('world loaded', (s) => s.name === 'null', 180000); await wait(8000);
   };
   const cfg = (c) => page.evaluate((x) => sessionStorage.setItem('__cfg', x), Buffer.from(c).toString('base64'));
-  await go(true);
-  await alive('first person');
-  note('--- Freecam, cape on'); await say('.toggle freecam'); if (!await alive('freecam')) for (let i = 0; i < 4; i++) await where(18); else await shot('freecam');
+  const all = moduleNames().filter((n) => n !== 'Panic');
+  await page.goto('file://' + html);
+  await cfg(all.map((n) => n + '.enabled=1').join('\n'));
+  await go(); await wait(10000); await say('.toggle console'); await say('.toggle console'); await shot('everything');
   await page.goto('about:blank').catch(() => {}); await page.goto('file://' + html);
-  await cfg('Cape.enabled=0');
-  note('--- cape off'); await go(); await alive('first person');
-  await f5(); if (!await alive('third person')) for (let i = 0; i < 4; i++) await where(18); else await shot('nocape');
-  await page.goto('about:blank').catch(() => {}); await page.goto('file://' + html);
-  await cfg('Cape.enabled=1');
-  note('--- cape on'); await go(); await alive('first person');
-  await f5(); if (!await alive('third person')) for (let i = 0; i < 4; i++) await where(18); else await shot('cape');
+  await cfg('FakePlayer.enabled=1\nFreecam.enabled=1\nChams.enabled=1');
+  note('--- three only'); await go(); await wait(3000); await shot('three');
 }

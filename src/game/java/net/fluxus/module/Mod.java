@@ -234,6 +234,7 @@ public abstract class Mod {
 		for (int i = 0; i < 8 && t.getCause() != null && t.getCause() != t; ++i) {
 			t = t.getCause();
 		}
+		t.printStackTrace();
 		System.err.println("[FluxusXP] " + name + " hit an error and was disabled: " + t);
 		net.fluxus.FluxusClient.log(name + " FAILED: " + t);
 		boolean was = enabled;
