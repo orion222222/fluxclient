@@ -10,20 +10,26 @@ import net.fluxus.gui.ClickGui;
 import net.fluxus.gui.Hud;
 import net.fluxus.gui.HudEditor;
 import net.fluxus.gui.Pen;
+import net.fluxus.hacks.CombatHacks;
 import net.fluxus.hacks.ItemHacks;
 import net.fluxus.hacks.MovementHacks;
 import net.fluxus.hacks.RenderHacks;
+import net.fluxus.hacks.TeamHacks;
 import net.fluxus.module.Mod;
 import net.fluxus.setting.Setting;
 import net.fluxus.util.Keys;
+import net.fluxus.util.Targeting;
 import net.lax1dude.eaglercraft.v1_8.EagRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Entry point of FluxusXP on 26.2. The game calls the static hooks below, see build/game_edits.py. Only classes
@@ -55,8 +61,37 @@ public final class FluxusClient {
 	public static ItemHacks.AutoEat autoEat;
 	public static ItemHacks.TimerHack timer;
 	public static ItemHacks.Console console;
+	public static ItemHacks.Rotations rotations;
+	public static CombatHacks.Killaura killaura;
+	public static CombatHacks.AntiKnockback antiKnockback;
+	public static CombatHacks.Reach reach;
+	public static CombatHacks.Hitbox hitbox;
+	public static CombatHacks.AutoSword autoSword;
+	public static TeamHacks.Teams teams;
 	public static RenderHacks.Fullbright fullbright;
 	public static RenderHacks.HudMod hud;
+	public static RenderHacks.NameTags nameTags;
+	public static RenderHacks.HealthTags healthTags;
+	public static RenderHacks.Freecam freecam;
+	public static RenderHacks.Chams chams;
+	public static RenderHacks.ViewModel viewModel;
+	public static RenderHacks.Skybox skybox;
+	public static RenderHacks.Cape cape;
+
+	// a turn that only the server sees, between onPreMotion and onPostMotion
+	private static boolean faking;
+	private static boolean wasAiming;
+	private static boolean aimed;
+	private static boolean swapped;
+	private static float fakeStep;
+	private static float fakeYaw;
+	private static float fakePitch;
+	private static float realYaw;
+	private static float realPitch;
+	private static float curYaw;
+	private static float curPitch;
+	private static Vec3 cameraPos = Vec3.ZERO;
+	private static Vec3 cameraLook = Vec3.ZERO;
 
 	private static boolean ready;
 	private static boolean loading;
@@ -84,6 +119,20 @@ public final class FluxusClient {
 			return;
 		}
 		loading = true;
+		register(teams = new TeamHacks.Teams());
+		register(killaura = new CombatHacks.Killaura());
+		register(new CombatHacks.MultiAura());
+		register(new CombatHacks.ClickAura());
+		register(new CombatHacks.TriggerBot());
+		register(new CombatHacks.AimAssist());
+		register(new CombatHacks.Criticals());
+		register(antiKnockback = new CombatHacks.AntiKnockback());
+		register(reach = new CombatHacks.Reach());
+		register(hitbox = new CombatHacks.Hitbox());
+		register(autoSword = new CombatHacks.AutoSword());
+		register(new CombatHacks.AutoArmor());
+		register(new CombatHacks.AutoTotem());
+
 		register(new MovementHacks.Flight());
 		register(new MovementHacks.CreativeFlight());
 		register(new MovementHacks.Jetpack());
@@ -113,6 +162,23 @@ public final class FluxusClient {
 		register(gotoMod = new MovementHacks.Goto());
 
 		register(fullbright = new RenderHacks.Fullbright());
+		register(new RenderHacks.PlayerESP());
+		register(new RenderHacks.MobESP());
+		register(new RenderHacks.ItemESP());
+		register(new RenderHacks.ChestESP());
+		register(new RenderHacks.OreESP());
+		register(new RenderHacks.HoleESP());
+		register(new RenderHacks.Tracers());
+		register(chams = new RenderHacks.Chams());
+		register(nameTags = new RenderHacks.NameTags());
+		register(healthTags = new RenderHacks.HealthTags());
+		register(new RenderHacks.Trajectories());
+		register(new RenderHacks.BlockHighlight());
+		register(freecam = new RenderHacks.Freecam());
+		register(new RenderHacks.FakePlayer());
+		register(viewModel = new RenderHacks.ViewModel());
+		register(skybox = new RenderHacks.Skybox());
+		register(cape = new RenderHacks.Cape());
 		register(hud = new RenderHacks.HudMod());
 
 		register(new ItemHacks.FastPlace());
@@ -122,6 +188,7 @@ public final class FluxusClient {
 		register(new ItemHacks.AutoFish());
 
 		register(timer = new ItemHacks.TimerHack());
+		register(rotations = new ItemHacks.Rotations());
 		register(new ItemHacks.AutoRespawn());
 		register(new ItemHacks.AntiAFK());
 		register(new ItemHacks.Panic());
@@ -237,12 +304,22 @@ public final class FluxusClient {
 		if (!ready) {
 			return;
 		}
+		LocalPlayer p = Minecraft.getInstance().player;
+		faking = false;
+		aimed = false;
 		for (int i = 0; i < modules.size(); ++i) {
 			Mod m = modules.get(i);
 			if (m.isEnabled()) {
 				m.runPreMotion();
 			}
 		}
+		realYaw = p.getYRot();
+		realPitch = p.getXRot();
+		if (faking) {
+			applyFakeRotation(p);
+			swapped = true;
+		}
+		wasAiming = faking;
 	}
 
 	/** after the movement packet was sent */
@@ -256,6 +333,185 @@ public final class FluxusClient {
 				m.runPostMotion();
 			}
 		}
+		if (swapped) {
+			swapped = false;
+			LocalPlayer p = Minecraft.getInstance().player;
+			p.setYRot(realYaw);
+			p.setXRot(realPitch);
+		}
+		faking = false;
+	}
+
+	/**
+	 * Looks at a point for the server only, call it from onPreMotion. False if another module already turned you
+	 * in this tick.
+	 */
+	public static boolean faceServerSide(Vec3 point) {
+		return faceServerSide(point, 0.0F);
+	}
+
+	/** maxStep limits the turn in degrees per tick, 0 for no limit; see aimed() */
+	public static boolean faceServerSide(Vec3 point, float maxStep) {
+		if (faking) {
+			return false;
+		}
+		float[] r = Targeting.rotationsTo(Minecraft.getInstance().player, point);
+		fakeYaw = r[0];
+		fakePitch = r[1];
+		fakeStep = maxStep;
+		faking = true;
+		return true;
+	}
+
+	public static boolean slowTurns() {
+		return on(rotations) && rotations.step() < 180.0F;
+	}
+
+	/** in onPostMotion: the turn reached the point */
+	public static boolean aimed() {
+		return aimed;
+	}
+
+	private static void applyFakeRotation(LocalPlayer p) {
+		float step = fakeStep > 0.0F ? fakeStep : 360.0F;
+		if (on(rotations)) {
+			step = Math.min(step, rotations.step());
+		}
+		if (!wasAiming) {
+			curYaw = realYaw;
+			curPitch = realPitch;
+		}
+		curYaw = approach(curYaw, fakeYaw, step);
+		curPitch = Math.max(-90.0F, Math.min(90.0F, approach(curPitch, fakePitch, step)));
+		aimed = Math.abs(Targeting.wrap(fakeYaw - curYaw)) < 1.0F && Math.abs(fakePitch - curPitch) < 1.0F;
+		p.setYRot(curYaw);
+		p.setXRot(curPitch);
+	}
+
+	private static float approach(float cur, float target, float step) {
+		float d = Targeting.wrap(target - cur);
+		return cur + Math.max(-step, Math.min(step, d));
+	}
+
+	// -------------------------------------------------------------------- combat
+
+	/** before a hit goes out. True stops it */
+	public static boolean onAttack(Entity target) {
+		if (!ready) {
+			return false;
+		}
+		if (on(teams) && teams.blocksHit(target)) {
+			return true;
+		}
+		for (int i = 0; i < modules.size(); ++i) {
+			Mod m = modules.get(i);
+			if (m.isEnabled()) {
+				m.runAttack(target);
+			}
+		}
+		return false;
+	}
+
+	/** never hurt by any module: friends, and teammates while Teams is on */
+	public static boolean isProtected(Entity e) {
+		return isFriend(e) || on(teams) && teams.isMate(e);
+	}
+
+	/** true if the middle click was used up */
+	public static boolean middleClick() {
+		return ready && on(teams) && Minecraft.getInstance().player != null && teams.middleClick();
+	}
+
+	public static double reach(double vanilla) {
+		return on(reach) ? reach.apply(vanilla) : vanilla;
+	}
+
+	/** extra size of what you can aim at */
+	public static float hitbox(Entity e, float vanilla) {
+		return on(hitbox) ? vanilla + hitbox.expansion(e) : vanilla;
+	}
+
+	/** the server set your speed: a hit. AntiKnockback keeps part of what you had */
+	public static Vec3 knockback(Entity e, Vec3 motion) {
+		if (!on(antiKnockback) || e != Minecraft.getInstance().player) {
+			return motion;
+		}
+		Vec3 had = e.getDeltaMovement();
+		double h = antiKnockback.horizontal();
+		double v = antiKnockback.vertical();
+		return new Vec3(had.x + (motion.x - had.x) * h, had.y + (motion.y - had.y) * v, had.z + (motion.z - had.z) * h);
+	}
+
+	/** an explosion adds to your speed */
+	public static Vec3 blast(Vec3 push) {
+		return on(antiKnockback) ? new Vec3(push.x * antiKnockback.horizontal(), push.y * antiKnockback.vertical(),
+				push.z * antiKnockback.horizontal()) : push;
+	}
+
+	// -------------------------------------------------------------------- render
+
+	/** once per frame, while the game collects what it draws into the world */
+	public static void render3D(Vec3 camera, float yaw, float pitch, float partialTicks) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!ready || mc.level == null || mc.player == null) {
+			return;
+		}
+		cameraPos = camera;
+		cameraLook = Vec3.directionFromRotation(pitch, yaw);
+		for (int i = 0; i < modules.size(); ++i) {
+			Mod m = modules.get(i);
+			if (m.isEnabled()) {
+				m.runRender3D(partialTicks);
+			}
+		}
+	}
+
+	public static Vec3 cameraPos() {
+		return cameraPos;
+	}
+
+	/** a point straight ahead where lines to things start */
+	public static Vec3 crosshair() {
+		return cameraPos.add(cameraLook.scale(0.3D));
+	}
+
+	public static boolean freecamActive() {
+		return freecam != null && freecam.active();
+	}
+
+	/** before the camera is placed for this frame */
+	public static void followMouse() {
+		if (freecamActive()) {
+			freecam.followMouse();
+		}
+	}
+
+	public static boolean glows(Entity e) {
+		return on(chams) && chams.glows(e);
+	}
+
+	public static boolean hidesNameTag(Entity e) {
+		return on(nameTags) && nameTags.replaces(e);
+	}
+
+	public static Component nameTag(Entity e, Component name) {
+		return on(healthTags) ? healthTags.tag(e, name) : name;
+	}
+
+	public static RenderHacks.ViewModel viewModel() {
+		return on(viewModel) ? viewModel : null;
+	}
+
+	public static RenderHacks.Skybox skybox() {
+		return on(skybox) ? skybox : null;
+	}
+
+	public static boolean hidesClouds() {
+		return skybox != null && skybox.hidesClouds();
+	}
+
+	public static PlayerSkin skin(AbstractClientPlayer p, PlayerSkin skin) {
+		return on(cape) ? cape.dress(p, skin) : skin;
 	}
 
 	/** a press of the attack button */

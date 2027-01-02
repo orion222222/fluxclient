@@ -102,6 +102,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!ready) { problem('no world, or commands do not work'); await shot('03-no-world'); return browser.close(); }
   note('the world runs and commands work');
   if (!(await enabled()).has('Fullbright')) await say('.toggle fullbright');
+  await say('/gamemode creative'); await say('/time set day');
   await wait(3000);
   const w = await shot('03-world');
   if (w.lit < 10) problem('the world is almost black');
@@ -115,11 +116,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await say('.help'); await wait(1000);
   await shot('06-commands');
 
+  await say('/summon zombie ^ ^ ^4 {NoAI:1b}'); await say('/summon cow ^2 ^ ^6 {NoAI:1b}');
   for (const n of modules.filter((x) => !['Panic', 'Fullbright', 'HUD'].includes(x))) {
     const before = problems.length;
     await say('.toggle ' + n);
     await key('w', 700); await key('Space', 300); await wait(500);
-    if (['Flight', 'Killaura', 'ESP', 'XRay', 'Freecam'].includes(n)) await shot('m-' + n);
+    if (['Killaura', 'MobESP', 'OreESP', 'Freecam', 'FakePlayer', 'Chams', 'Tracers'].includes(n)) { await wait(2500); await shot('m-' + n); }
     await say('.toggle ' + n);
     if (problems.length > before) note('  ^ while testing ' + n);
     const j = await journal();

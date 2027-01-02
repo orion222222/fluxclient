@@ -166,3 +166,135 @@ for page in ("target_teavm/src/web/index.html", "target_teavm_wasm_gc/src/web/in
 edit(MC + "client/gui/screens/worldselection/CreateWorldScreen.java",
      ("         autoTestCreated = true;\n         this.onCreate();",
       "         autoTestCreated = true;\n         this.uiState.setAllowCommands(true);\n         this.onCreate();"))
+
+# ------------------------------------------------------------------ combat
+edit(MC + "client/multiplayer/MultiPlayerGameMode.java",
+     ("   public void attack(final Player player, final Entity entity) {\n",
+      f"   public void attack(final Player player, final Entity entity) {{\n      if ({F}onAttack(entity)) {{\n         return;\n      }}\n\n"))
+edit(MC + "client/player/LocalPlayer.java",
+     ("   public void fluxusClearJumpDelay() {", f"""   @Override
+   public double blockInteractionRange() {{
+      return {F}reach(super.blockInteractionRange());
+   }}
+
+   @Override
+   public double entityInteractionRange() {{
+      return {F}reach(super.entityInteractionRange());
+   }}
+
+   public void fluxusClearJumpDelay() {{"""))
+edit(MC + "world/entity/projectile/ProjectileUtil.java",
+     ("         AABB bb = entity.getBoundingBox().inflate(entity.getPickRadius());\n         Optional<Vec3> clipPoint = bb.clip(from, to);\n         if (bb.contains(from)) {\n            if (nearest",
+      "         AABB bb = entity.getBoundingBox().inflate(except.fluxusPickRadius(entity));\n         Optional<Vec3> clipPoint = bb.clip(from, to);\n         if (bb.contains(from)) {\n            if (nearest"))
+edit(MC + "world/entity/Entity.java",
+     ("   public float getPickRadius() {",
+      "   /** how much bigger the other entity is for this one's crosshair, see Hitbox */\n"
+      "   public float fluxusPickRadius(final Entity other) {\n      return other.getPickRadius();\n   }\n\n"
+      "   public float getPickRadius() {"))
+edit(MC + "client/player/LocalPlayer.java",
+     ("   public void fluxusClearJumpDelay() {", f"""   @Override
+   public float fluxusPickRadius(final Entity other) {{
+      return {F}hitbox(other, super.fluxusPickRadius(other));
+   }}
+
+   public void fluxusClearJumpDelay() {{"""))
+edit(MC + "client/multiplayer/ClientPacketListener.java",
+     ("         entity.lerpMotion(packet.movement());", f"         entity.lerpMotion({F}knockback(entity, packet.movement()));"),
+     ("packet.playerKnockback().ifPresent(this.minecraft.player::addDeltaMovement);",
+      f"packet.playerKnockback().ifPresent(push -> this.minecraft.player.addDeltaMovement({F}blast(push)));"))
+edit(MC + "client/Minecraft.java",
+     ("   private void pickBlockOrEntity() {\n",
+      f"   private void pickBlockOrEntity() {{\n      if ({F}middleClick()) {{\n         return;\n      }}\n\n"),
+     ("      return entity.isCurrentlyGlowing()\n", f"      return entity.isCurrentlyGlowing() || {F}glows(entity)\n"))
+
+# ------------------------------------------------------------------ things in the world
+edit(MC + "client/renderer/extract/LevelExtractor.java",
+     ("      this.gameTestBlockHighlightRenderer.emitGizmos();\n",
+      f"      this.gameTestBlockHighlightRenderer.emitGizmos();\n      {F}render3D(cameraPos, camera.yRot(), camera.xRot(), deltaPartialTick);\n"),
+     ("      if (ARGB.alpha(this.levelRenderState.cloudColor) > 0) {\n",
+      f"      if ({F}hidesClouds()) {{\n         this.levelRenderState.cloudColor = 0;\n      }}\n\n"
+      "      if (ARGB.alpha(this.levelRenderState.cloudColor) > 0) {\n"))
+edit(MC + "client/Camera.java",
+     ("         float partialTicks = this.getCameraEntityPartialTicks(deltaTracker);\n         this.alignWithEntity(partialTicks);",
+      f"         {F}followMouse();\n         float partialTicks = this.getCameraEntityPartialTicks(deltaTracker);\n         this.alignWithEntity(partialTicks);"))
+edit(MC + "client/renderer/entity/EntityRenderer.java",
+     ("this.shouldShowName(entity, state.distanceToCameraSq);", f"this.shouldShowName(entity, state.distanceToCameraSq) && !{F}hidesNameTag(entity);"),
+     ("state.nameTag = this.getNameTag(entity);", f"state.nameTag = {F}nameTag(entity, this.getNameTag(entity));"))
+edit(MC + "client/player/AbstractClientPlayer.java",
+     ("      return info == null ? DefaultPlayerSkin.get(this.getUUID()) : info.getSkin();",
+      f"      return {F}skin(this, info == null ? DefaultPlayerSkin.get(this.getUUID()) : info.getSkin());"))
+edit(MC + "client/renderer/ItemInHandRenderer.java",
+     ("      if (!itemStack.isEmpty()) {\n         ItemStackRenderState renderState",
+      "      if (!itemStack.isEmpty()) {\n"
+      f"         if (type.firstPerson() && {F}viewModel() != null) {{\n"
+      f"            {F}viewModel().apply(poseStack, type == ItemDisplayContext.FIRST_PERSON_LEFT_HAND);\n         }}\n\n"
+      "         ItemStackRenderState renderState"))
+
+# the sky: black, with the logo on four sides
+edit(MC + "client/renderer/LevelRenderer.java",
+     ("                  } else {\n                     PoseStack poseStack = new PoseStack();\n                     this.skyRenderer.renderSkyDisc(state.skyColor);",
+      f"                  }} else if ({F}skybox() != null) {{\n                     this.skyRenderer.renderFluxusSky({F}skybox());\n"
+      "                  } else {\n                     PoseStack poseStack = new PoseStack();\n                     this.skyRenderer.renderSkyDisc(state.skyColor);"))
+edit(MC + "client/renderer/fog/FogRenderer.java",
+     ("      int color = colorSourceEnvironment.getBaseColor(level, camera, renderDistance, partialTicks);\n",
+      "      int color = colorSourceEnvironment.getBaseColor(level, camera, renderDistance, partialTicks);\n"
+      f"      if (fogType == FogType.ATMOSPHERIC && {F}skybox() != null) {{\n         color = 0xFF000000;\n      }}\n\n"))
+edit(MC + "client/renderer/SkyRenderer.java",
+     ("   private int starIndexCount;\n",
+      "   private int starIndexCount;\n   private final GpuBuffer fluxusBuffer = buildFluxusQuad();\n   private final AbstractTexture fluxusTexture;\n"),
+     ("      this.endSkyTexture = this.getTexture(textureManager, END_SKY_LOCATION);\n",
+      "      this.endSkyTexture = this.getTexture(textureManager, END_SKY_LOCATION);\n"
+      "      this.fluxusTexture = this.getTexture(textureManager, net.fluxus.gui.Pen.LOGO_256);\n"),
+     ("   private void renderSun(final float rainBrightness, final PoseStack poseStack) {\n", """   private static GpuBuffer buildFluxusQuad() {
+      VertexFormat format = DefaultVertexFormat.POSITION_TEX;
+
+      try (ByteBufferBuilder byteBufferBuilder = ByteBufferBuilder.exactlySized(4 * format.getVertexSize())) {
+         BufferBuilder bufferBuilder = new BufferBuilder(byteBufferBuilder, PrimitiveTopology.QUADS, format);
+         // seen from below, so left and right are swapped
+         bufferBuilder.addVertex(-1.0F, 0.0F, -1.0F).setUv(1.0F, 0.0F);
+         bufferBuilder.addVertex(1.0F, 0.0F, -1.0F).setUv(0.0F, 0.0F);
+         bufferBuilder.addVertex(1.0F, 0.0F, 1.0F).setUv(0.0F, 1.0F);
+         bufferBuilder.addVertex(-1.0F, 0.0F, 1.0F).setUv(1.0F, 1.0F);
+
+         try (MeshData mesh = bufferBuilder.buildOrThrow()) {
+            return RenderSystem.getDevice().createBuffer(() -> "FluxusXP sky quad", 32, mesh.vertexBuffer());
+         }
+      }
+   }
+
+   public void renderFluxusSky(final net.fluxus.hacks.RenderHacks.Skybox sky) {
+      this.renderSkyDisc(0xFF000000);
+      this.renderDarkDisc();
+      GpuTextureView color = this.renderTarget.getColorTextureView();
+      GpuTextureView depth = this.renderTarget.getDepthTextureView();
+      GpuBuffer indexBuffer = this.quadIndices.getBuffer(6);
+
+      for (int side = 0; side < 4; side++) {
+         Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+         modelViewStack.pushMatrix();
+         modelViewStack.rotateY((side * 90.0F + sky.turned()) * (float) (Math.PI / 180.0));
+         modelViewStack.rotateX((90.0F - sky.height()) * (float) (Math.PI / 180.0));
+         modelViewStack.translate(0.0F, 100.0F, 0.0F);
+         modelViewStack.scale(sky.size(), 1.0F, sky.size());
+         GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+            .writeTransform(new Matrix4f(modelViewStack), new Vector4f(1.0F, 1.0F, 1.0F, sky.light()));
+
+         try (RenderPass renderPass = RenderSystem.getDevice()
+               .createCommandEncoder()
+               .createRenderPass(() -> "FluxusXP sky", color, Optional.empty(), depth, OptionalDouble.empty())) {
+            renderPass.setPipeline(RenderPipelines.CELESTIAL);
+            RenderSystem.bindDefaultUniforms(renderPass);
+            renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+            renderPass.bindTexture("Sampler0", this.fluxusTexture.getTextureView(), this.fluxusTexture.getSampler());
+            renderPass.setVertexBuffer(0, this.fluxusBuffer.slice());
+            renderPass.setIndexBuffer(indexBuffer, this.quadIndices.type());
+            renderPass.drawIndexed(6, 1, 0, 0, 0);
+         }
+
+         modelViewStack.popMatrix();
+      }
+   }
+
+   private void renderSun(final float rainBrightness, final PoseStack poseStack) {
+"""),
+     ("   public void close() {\n", "   public void close() {\n      this.fluxusBuffer.close();\n"))

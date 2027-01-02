@@ -47,6 +47,7 @@ public final class Hud {
 			l.add(new Effects(hud));
 			l.add(new ModuleList(hud));
 			l.add(new Watermark(hud));
+			l.add(new Target(hud));
 			elements = l;
 		}
 		return elements;
@@ -559,6 +560,44 @@ public final class Hud {
 				fr.drawStringWithShadow(times.get(i), (float) (w - 5 - fr.getStringWidth(times.get(i))),
 						(float) (i * 11 + 2), Theme.TEXT_DIM);
 			}
+		}
+	}
+
+	private static final class Target extends HudElement {
+		private LivingEntity e;
+		private String info;
+
+		Target(HudMod hud) {
+			super("Target", "Name, health and distance of Killaura's target", hud.targetAt, FluxusClient.killaura.targetHud);
+		}
+
+		@Override
+		protected boolean measure(Pen fr, int screenW, int screenH, boolean preview) {
+			e = FluxusClient.killaura.shownTarget();
+			if (e == null) {
+				if (!preview) {
+					return false;
+				}
+				e = mc.player;
+			}
+			info = (int) Math.ceil((double) Math.max(0.0F, e.getHealth())) + " / "
+					+ (int) Math.ceil((double) e.getMaxHealth()) + "   "
+					+ tenth(e == mc.player ? 3.0D : (double) mc.player.distanceTo(e))
+					+ " m";
+			w = Math.max(110, Math.max(fr.getStringWidth(e.getName().getString()), fr.getStringWidth(info)) + 14);
+			h = 34;
+			return true;
+		}
+
+		@Override
+		protected void draw(Pen fr) {
+			float frac = Math.max(0.0F, Math.min(1.0F, e.getHealth() / e.getMaxHealth()));
+			fr.rect(0, 0, w, h, Theme.HUD_BG);
+			fr.rect(0, 0, 2, h, Theme.WHITE);
+			fr.drawStringWithShadow(e.getName().getString(), 7.0F, 4.0F, Theme.TEXT);
+			fr.drawString(info, 7, 15, Theme.TEXT_DIM);
+			fr.rect(7, 27, w - 6, 29, Theme.LINE);
+			fr.rect(7, 27, 7 + (int) ((float) (w - 13) * frac), 29, Theme.WHITE);
 		}
 	}
 

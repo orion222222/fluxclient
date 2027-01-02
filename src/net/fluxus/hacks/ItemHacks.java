@@ -469,4 +469,17 @@ public final class ItemHacks {
 		}
 	}
 
+	public static final class Rotations extends Mod {
+		private final NumSetting speed = add(new NumSetting("Degrees per tick", 30.0D, 5.0D, 180.0D, 5.0D)
+				.describe("How fast silent aim turns. Modules wait for the turn to finish before they hit, place or mine."));
+
+		public Rotations() {
+			super("Rotations", "Limits how fast silent rotations turn", Category.MISC);
+		}
+
+		public float step() {
+			return speed.getF();
+		}
+	}
+
 }
