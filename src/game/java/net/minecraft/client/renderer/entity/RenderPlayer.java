@@ -62,7 +62,7 @@ public class RenderPlayer extends RenderLivingBase<AbstractClientPlayer> {
 	public void doRender(AbstractClientPlayer entity, double x, double y, double z, float entityYaw,
 			float partialTicks) {
 		if (!entity.isUser() || this.renderManager.renderViewEntity == entity
-				|| net.fluxus.FluxusClient.freecamActive()) {
+				|| net.fluxus.FluxusClient.showOwnBody()) {
 			double d0 = y;
 
 			if (entity.isSneaking()) {
