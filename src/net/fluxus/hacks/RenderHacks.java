@@ -804,8 +804,8 @@ public final class RenderHacks {
 
 	/** drawn in SkyRenderer.renderFluxusSky */
 	public static final class Skybox extends Mod {
-		private final NumSetting size = add(new NumSetting("Logo size", 0.4D, 0.1D, 1.0D, 0.05D));
-		private final NumSetting height = add(new NumSetting("Logo height", 30.0D, 0.0D, 90.0D, 5.0D)
+		private final NumSetting size = add(new NumSetting("Logo size", 0.3D, 0.1D, 1.0D, 0.05D));
+		private final NumSetting height = add(new NumSetting("Logo height", 20.0D, 0.0D, 90.0D, 5.0D)
 				.describe("Degrees above the horizon."));
 		private final NumSetting light = add(new NumSetting("Brightness", 0.8D, 0.1D, 1.0D, 0.05D));
 		private final NumSetting turn = add(new NumSetting("Turn speed", 0.0D, -10.0D, 10.0D, 0.5D)
