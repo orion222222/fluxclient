@@ -28,7 +28,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const ctx = await browser.newContext({ viewport: { width: W, height: H } });
   // the game's own test switch: it creates a world by itself instead of waiting for clicks
   await ctx.addInitScript(() => { window.__eaglerAutoTest = 'sp'; });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(), game = page;
   page.setDefaultTimeout(120000);
   const requests = [], seen = {};
   page.on('request', (r) => { const u = r.url(); if (!/^(data|blob|file):/.test(u)) requests.push(u); });
@@ -57,7 +57,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (l.startsWith('done ')) { finished = true; note('passed: ' + passed.join(', ').replace(/run /g, '')); }
     if (/^(FAIL|ERROR) /.test(l)) problem(l.slice(0, 400)); else note(l);
   };
-  const shot = async (name) => {
+  const shot = async (name, page = game) => {
     const png = await page.screenshot({ path: path.join(out, name + '.png'), timeout: 120000 });
     const s = await page.evaluate(async (b64) => {
       const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
@@ -139,6 +139,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const j = await journal();
   note('end: ' + JSON.stringify(j).slice(0, 400));
   if (j.state !== 'running') problem('the game stopped');
+  await page.close();
+  // a normal start: the profile screen, then the title screen
+  const plain = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage();
+  plain.on('pageerror', (e) => problem('page error: ' + String(e && e.stack || e).slice(0, 600)));
+  await plain.goto('file://' + html);
+  for (let i = 0; i < 120 && await plain.evaluate(() => window.__eaglerCrashJournal.snapshot().state).catch(() => '') !== 'running'; i++) await wait(1000);
+  await wait(8000);
+  await shot('09-profile', plain);
+  await plain.mouse.move(640, 617); await wait(500); await plain.mouse.down(); await wait(200); await plain.mouse.up(); await wait(6000);
+  await shot('10-title', plain);
   if (requests.length) note('outside requests: ' + [...new Set(requests)].join(' ').slice(0, 500));
   await browser.close();
 })().catch((e) => problem('test stopped: ' + (e.stack || e))).finally(() => { save(true); process.exit(problems.length ? 1 : 0); });

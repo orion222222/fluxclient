@@ -358,3 +358,6 @@ edit("target_lwjgl_desktop/build.gradle.kts",
 edit(MC + "client/server/IntegratedServer.java",
      ("      return this.getSingleplayerProfile() != null && nameAndId.name()",
       "      return Boolean.getBoolean(\"fluxus.autotest\") || this.getSingleplayerProfile() != null && nameAndId.name()"))
+# the tutorial notes would cover the module list in every new browser
+edit(MC + "client/Options.java",
+     ("public TutorialSteps tutorialStep = TutorialSteps.MOVEMENT;", "public TutorialSteps tutorialStep = TutorialSteps.NONE;"))

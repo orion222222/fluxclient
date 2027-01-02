@@ -426,6 +426,10 @@ public final class SelfTest {
 		add("HoleFiller", c("give @s obsidian 64", "fill 1 -62 1 3 -61 3 obsidian", "setblock 2 -61 2 air"),
 				then(() -> FluxusClient.onChat(".set holefiller onlynearenemies false"), on("HoleFiller")), t -> bool(block(2, -61, 2, Blocks.OBSIDIAN)));
 		add("CrystalAura", c("fill -4 -61 1 4 -61 8 obsidian", "give @s end_crystal 16", "effect give @s resistance 60 2 true",
+				"item replace entity @s armor.head with diamond_helmet[enchantments={protection:4}]",
+				"item replace entity @s armor.chest with diamond_chestplate[enchantments={protection:4}]",
+				"item replace entity @s armor.legs with diamond_leggings[enchantments={protection:4}]",
+				"item replace entity @s armor.feet with diamond_boots[enchantments={protection:4}]",
 				ZOMBIE.replace("3.5", "5.5")), then(() -> FluxusClient.onChat(".set crystalaura hostilemobs true"), on("CrystalAura")), t -> {
 					for (Entity e : mc.level.entitiesForRendering()) {
 						if (e instanceof EndCrystal) {
