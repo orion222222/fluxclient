@@ -99,7 +99,6 @@ function moduleNames() {
 
   const screen = () => page.evaluate(() => window.__screens[window.__screens.length - 1] || null);
   // what the picture looks like: how many pixels are not black, and how many are really coloured
-  const small = [];
   const shot = async (name) => {
     const png = await page.screenshot({ path: path.join(out, name + '.png'), timeout: 90000 });
     const s = await page.evaluate(async (b64) => {
@@ -111,10 +110,8 @@ function moduleNames() {
         const hi = Math.max(d[k], d[k + 1], d[k + 2]), lo = Math.min(d[k], d[k + 1], d[k + 2]);
         if (hi > 24) lit++; if (hi - lo > 24) col++;
       }
-      return { jpg: c.toDataURL('image/jpeg', 0.45).slice(23), lit: Math.round(lit / 576), colored: Math.round(col / 576) };
+      return { lit: Math.round(lit / 576), colored: Math.round(col / 576) };
     }, png.toString('base64'));
-    small.push(name + ':' + s.jpg);
-    fs.writeFileSync(path.join(out, 'small.txt'), small.join('\n'));
     const sc = await screen();
     note('picture ' + name + ': ' + s.lit + '% lit, ' + s.colored + '% coloured, screen ' + (sc ? sc.name : '?'));
     return s;
