@@ -1067,6 +1067,7 @@ public class Minecraft implements IThreadListener {
 	}
 
 	private void clickMouse() {
+		net.fluxus.FluxusClient.onClick();
 		if (this.leftClickCounter <= 0) {
 			if (this.objectMouseOver == null) {
 				LOGGER.error("Null returned as 'hitResult', this shouldn't happen!");

@@ -839,7 +839,7 @@ public class GameSettings {
 					}
 
 					if ("tutorialStep".equals(s1)) {
-						this.field_193631_S = TutorialSteps.func_193307_a(s2);
+						this.field_193631_S = TutorialSteps.NONE; // also for profiles from before
 					}
 
 					if ("ao".equals(s1)) {

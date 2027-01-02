@@ -122,6 +122,8 @@ public final class CrystalHacks {
 				.describe("Only fights targets within this distance."));
 		private final NumSetting reach = add(new NumSetting("Reach", 4.8D, 1.0D, 6.0D, 0.1D)
 				.describe("How far away a crystal can be placed or broken."));
+		private final NumSetting walls = add(new NumSetting("Wall range", 3.0D, 0.0D, 6.0D, 0.1D)
+				.describe("Reach for crystals behind a wall. 1.12.2 servers ignore hits through walls from 3 blocks on."));
 		private final NumSetting scan = add(new NumSetting("Scan radius", 3.0D, 1.0D, 6.0D, 1.0D)
 				.describe("How many blocks around the target are checked for a place to put a crystal."));
 		private final ModeSetting targetMode = add(
@@ -131,6 +133,8 @@ public final class CrystalHacks {
 				.describe("Single waits until the last crystal is gone. MultiPlace keeps several crystals standing."));
 		private final NumSetting minDamage = add(new NumSetting("Min damage", 5.0D, 1.0D, 20.0D, 0.5D)
 				.describe("Won't place unless the blast deals at least this much after cover and armor."));
+		private final NumSetting finish = add(new NumSetting("Finish below (hearts)", 4.0D, 0.0D, 10.0D, 0.5D)
+				.describe("Ignores Min damage on a target with this little health left, so a small blast can finish it. 0 is off."));
 		private final NumSetting maxSelf = add(new NumSetting("Max self damage", 8.0D, 1.0D, 20.0D, 0.5D)
 				.describe("Won't place or detonate if the blast would deal more than this to you."));
 		private final BoolSetting noSuicide = add(new BoolSetting("Anti suicide", true)
@@ -270,7 +274,7 @@ public final class CrystalHacks {
 			}
 			Vec3d eyes = mc.player.getPositionEyes(1.0F);
 			if (breaking.get()) {
-				double best = minDamage.get() * 0.5D;
+				double best = needed() * 0.5D;
 				List<Entity> list = mc.world.loadedEntityList;
 				for (int i = 0; i < list.size(); ++i) {
 					Entity e = list.get(i);
@@ -282,7 +286,7 @@ public final class CrystalHacks {
 						continue;
 					}
 					double d = damageAt(c, best);
-					if (d >= best && safe(c)) {
+					if (d >= best && Targeting.reachable(e, walls.get()) && safe(c)) {
 						best = d;
 						breakAt = (EntityEnderCrystal) e;
 					}
@@ -293,9 +297,26 @@ public final class CrystalHacks {
 			}
 		}
 
+		/** the least damage worth a crystal right now */
+		private double needed() {
+			for (int i = 0; i < targets.size(); ++i) {
+				EntityLivingBase e = targets.get(i);
+				if ((double) (e.getHealth() + e.getAbsorptionAmount()) <= finish.get() * 2.0D) {
+					return Math.min(1.5D, minDamage.get());
+				}
+			}
+			return minDamage.get();
+		}
+
+		/** could a crystal standing at c be hit afterwards? servers look at its eye height, 1.7 blocks up */
+		private boolean breakable(Vec3d eyes, Vec3d c) {
+			return mc.player.getDistanceSq(c.xCoord, c.yCoord, c.zCoord) < walls.get() * walls.get()
+					|| mc.world.rayTraceBlocks(eyes, c.addVector(0.0D, 1.7D, 0.0D), false, true, false) == null;
+		}
+
 		private void findPlace(Vec3d eyes) {
 			int r = scan.getI();
-			double best = minDamage.get();
+			double best = needed();
 			for (int t = 0; t < targets.size(); ++t) {
 				BlockPos base = new BlockPos(targets.get(t));
 				for (int y = -r; y <= 1; ++y) {
@@ -311,7 +332,7 @@ public final class CrystalHacks {
 								continue;
 							}
 							double d = damageAt(c, best);
-							if (d < best) {
+							if (d < best || !breakable(eyes, c)) {
 								continue;
 							}
 							if (!safe(c)) {

@@ -18,6 +18,8 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
+import net.minecraft.entity.monster.EntityEnderman;
+import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.boss.EntityDragon;
 import net.minecraft.entity.passive.AbstractHorse;
@@ -34,21 +36,28 @@ public final class Targeting {
 	private final ModeSetting priority;
 	private final NumSetting fov;
 	private final BoolSetting los;
+	private final NumSetting walls;
 	private final BoolSetting players;
 	private final BoolSetting hostile;
+	private final BoolSetting neutral;
 	private final BoolSetting passive;
 	private final BoolSetting pets;
 	private final BoolSetting invisible;
 
 	public Targeting(Mod owner, double defRange, double maxRange, double defFov, boolean defLos, boolean choosePriority) {
-		range = owner.add(new NumSetting("Range", defRange, 1.0D, maxRange, 0.05D));
+		range = owner.add(new NumSetting("Range", defRange, 1.0D, maxRange, 0.05D)
+				.describe("Distance to the hitbox. 1.12.2 servers ignore hits from more than 6 blocks."));
 		priority = choosePriority
 				? owner.add(new ModeSetting("Priority", new String[] { "Distance", "Angle", "Health" }, 1))
 				: null;
 		fov = owner.add(new NumSetting("FOV", defFov, 30.0D, 360.0D, 10.0D));
 		los = owner.add(new BoolSetting("Check line of sight", defLos));
+		walls = owner.add(new NumSetting("Wall range", 3.0D, 0.0D, 6.0D, 0.1D)
+				.describe("Range for targets behind a wall. 1.12.2 servers ignore hits through walls from 3 blocks on, and every hit costs you the attack cooldown."));
 		players = owner.add(new BoolSetting("Players", true));
 		hostile = owner.add(new BoolSetting("Hostile mobs", true));
+		neutral = owner.add(new BoolSetting("Neutral mobs", false)
+				.describe("Zombie pigmen and endermen that leave you alone. Hitting one pigman angers the whole group."));
 		passive = owner.add(new BoolSetting("Passive mobs", false));
 		pets = owner.add(new BoolSetting("Pets", false));
 		invisible = owner.add(new BoolSetting("Invisible", false));
@@ -66,7 +75,7 @@ public final class Targeting {
 			return players.get() && !net.fluxus.FluxusClient.isProtected(e);
 		}
 		if (e instanceof IMob) {
-			return hostile.get();
+			return hostile.get() && (neutral.get() || !calm(e));
 		}
 		if (e instanceof EntityTameable && ((EntityTameable) e).isTamed()
 				|| e instanceof AbstractHorse && ((AbstractHorse) e).isTame()) {
@@ -76,7 +85,21 @@ public final class Targeting {
 	}
 
 	public boolean inRange(Entity e) {
-		return distanceToHitboxSq(mc.player, hitPart(e)) <= range.get() * range.get();
+		Entity part = hitPart(e);
+		return distanceToHitboxSq(mc.player, part) <= range.get() * range.get()
+				&& reachable(part, walls.get());
+	}
+
+	/** the line of sight rule a server applies to hits, with its distances measured from feet to feet */
+	public static boolean reachable(Entity e, double wallRange) {
+		EntityPlayerSP me = Minecraft.getMinecraft().player;
+		return me.getDistanceSqToEntity(e) < wallRange * wallRange || me.canEntityBeSeen(e);
+	}
+
+	/** a mob that only fights back */
+	private static boolean calm(Entity e) {
+		return e instanceof EntityPigZombie && !((EntityPigZombie) e).isArmsRaised()
+				|| e instanceof EntityEnderman && !((EntityEnderman) e).isScreaming();
 	}
 
 	/** every valid target */
@@ -135,7 +158,7 @@ public final class Targeting {
 		for (int i = 0; i < list.size(); ++i) {
 			Entity e = list.get(i);
 			boolean wanted = e instanceof EntityPlayer ? players && !net.fluxus.FluxusClient.isProtected(e)
-					: hostile && e instanceof IMob;
+					: hostile && e instanceof IMob && !calm(e);
 			if (wanted && isAttackable(mc.player, e) && (invisible || !e.isInvisible())
 					&& (double) mc.player.getDistanceToEntity(e) <= range) {
 				out.add((EntityLivingBase) e);

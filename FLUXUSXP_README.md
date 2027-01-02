@@ -76,6 +76,18 @@ module list is how many players nearby are covered.
   one of the color options.
 - Friends stay safe from the modules even with Teams off. A sword's sweep can still touch a teammate next to your target.
 
+### HUD editor
+
+Open it with **Edit HUD** at the bottom of the menu or with `.hud`.
+
+- Drag a part to move it. It snaps to the screen edges, the middle and the other parts; hold Shift to place it freely.
+- Right click switches a part on or off, the scroll wheel resizes it from 50% to 300%.
+- Arrow keys move the selected part by 1 pixel, with Shift by 10. `+` and `-` resize it.
+- **Reset all** puts every part back. Press it twice.
+- Parts: Watermark, Module list, Coordinates, Target, Console, and off by default Stats (ping, clicks per second, speed),
+  Keystrokes, Armor, Supplies (totems, golden apples, crystals, experience bottles) and Effects.
+- A part keeps its corner when the window changes. The layout is saved with the other settings and with `.config save`.
+
 ### Skybox, cape and logo
 
 Skybox and Cape are on by default. They are decoration, so they are not in the on-screen module list and **All off**
@@ -120,13 +132,15 @@ FluxusXP is not made or endorsed by the Wurst team.
 
 ## Status
 
-- All 3,574 source files checked (everything except `src/teavm`) compile with `javac`.
+- All 3,577 source files checked (everything except `src/teavm`) compile with `javac`.
 - The client was run in the repository's desktop runtime, which uses the same game code on a normal JVM, in a
   singleplayer world. Checked there for version 2.1: the column menu (toggling, settings, keybinds, dragging, folding,
   scrolling, search, layout after a restart), CrystalAura in Single and MultiPlace mode, Surround, BedBomber in the End,
   HoleFiller, HoleSnap, HoleESP, AutoGapple, AutoXP, Replenish, AutoSteal on a shulker box, ElytraFly, Strafe, AirJump,
   FastFall, AntiPush, Chams, Tracers, BlockHighlight, ViewModel, VisualRotations, PlayerESP and HealthTags on a
   FakePlayer, Criticals while sprinting, Rotations with Killaura, and every module switched on at the same time.
+- Checked for version 2.5: every function of the HUD editor, the layout after a restart, the wall range of Killaura and
+  CrystalAura, neutral mobs. Not checked: Prefer in AutoArmor and Finish below in CrystalAura.
 - Checked for version 2.4: the auras against the ender dragon, AutoMine after the menu, AutoSword while eating,
   AutoSteal on server menus, armor color teams, dying, changing dimension and rejoining with modules on.
 - The GitHub build also plays the finished page in Chrome (`tools/browser_test.js`): title screen, new world, every

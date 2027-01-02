@@ -18,7 +18,6 @@ import net.minecraft.init.MobEffects;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.entity.EntityPlayerSP;
-import net.fluxus.gui.Theme;
 import net.fluxus.util.MoveUtil;
 import net.fluxus.util.RenderUtil;
 import net.fluxus.util.Targeting;
@@ -82,8 +81,8 @@ public final class CombatHacks {
 				.describe("Falling only waits until you are falling, so every hit is a vanilla critical. Auto jump also jumps for you."));
 		private final BoolSetting weaponOnly = add(new BoolSetting("Weapon only", false)
 				.describe("Only attacks while you hold a sword or an axe."));
-		private final BoolSetting targetHud = add(new BoolSetting("Target HUD", true)
-				.describe("Shows name, health and distance of the current target next to the crosshair."));
+		public final BoolSetting targetHud = add(new BoolSetting("Target HUD", true)
+				.describe("Shows name, health and distance of the current target. Move it with Edit HUD."));
 		private final BoolSetting indicator = add(new BoolSetting("Damage indicator", true)
 				.describe("Shrinks a box inside the target as its health drops."));
 		private Entity target;
@@ -213,27 +212,10 @@ public final class CombatHacks {
 			return Math.max(lo, Math.min(hi, v));
 		}
 
-		@Override
-		public void onRender2D(int width, int height) {
-			if (!targetHud.get() || shown == null || FluxusClient.freecamActive() || !(shown instanceof EntityLivingBase)) {
-				return;
-			}
-			EntityLivingBase e = (EntityLivingBase) shown;
-			FontRenderer fr = mc.fontRendererObj;
-			float health = Math.max(0.0F, e.getHealth());
-			float frac = Math.max(0.0F, Math.min(1.0F, health / e.getMaxHealth()));
-			double dist = Math.sqrt(Targeting.distanceToHitboxSq(mc.player, e));
-			String info = (int) Math.ceil((double) health) + " / " + (int) Math.ceil((double) e.getMaxHealth())
-					+ "   " + ((double) (int) (dist * 10.0D)) / 10.0D + " m";
-			int w = Math.max(110, Math.max(fr.getStringWidth(e.getName()), fr.getStringWidth(info)) + 14);
-			int x = width / 2 + 28;
-			int y = height / 2 - 18;
-			Gui.drawRect(x, y, x + w, y + 34, Theme.HUD_BG);
-			Gui.drawRect(x, y, x + 2, y + 34, Theme.WHITE);
-			fr.drawStringWithShadow(e.getName(), (float) (x + 7), (float) (y + 4), Theme.TEXT);
-			fr.drawString(info, x + 7, y + 15, Theme.TEXT_DIM);
-			Gui.drawRect(x + 7, y + 27, x + w - 6, y + 29, Theme.LINE);
-			Gui.drawRect(x + 7, y + 27, x + 7 + (int) ((float) (w - 13) * frac), y + 29, Theme.WHITE);
+		/** for the target display of the overlay */
+		public EntityLivingBase shownTarget() {
+			return isEnabled() && shown instanceof EntityLivingBase && !FluxusClient.freecamActive()
+					? (EntityLivingBase) shown : null;
 		}
 
 		@Override
@@ -648,6 +630,8 @@ public final class CombatHacks {
 
 	public static final class AutoArmor extends Mod {
 		private final BoolSetting enchants = add(new BoolSetting("Use enchantments", true));
+		private final ModeSetting prefer = add(new ModeSetting("Prefer", new String[] { "Protection", "Blast protection" }, 0)
+				.describe("Which enchantment counts more. Blast protection is the better one against crystals."));
 		private final BoolSetting moving = add(new BoolSetting("Swap while moving", false));
 		private final NumSetting delay = add(new NumSetting("Delay", 2.0D, 0.0D, 20.0D, 1.0D));
 		private int timer;
@@ -702,8 +686,14 @@ public final class CombatHacks {
 				return 0;
 			}
 			ItemArmor a = (ItemArmor) s.getItem();
-			int prot = enchants.get() ? EnchantmentHelper.getEnchantmentLevel(Enchantments.PROTECTION, s) : 0;
-			return a.damageReduceAmount * 5 + prot * 3 + (int) a.toughness;
+			int prot = 0;
+			if (enchants.get()) {
+				int normal = EnchantmentHelper.getEnchantmentLevel(Enchantments.PROTECTION, s);
+				int blast = EnchantmentHelper.getEnchantmentLevel(Enchantments.BLAST_PROTECTION, s);
+				// against an explosion a level of blast protection is worth two of protection
+				prot = prefer.is("Protection") ? normal * 3 + blast : normal * 2 + blast * 4;
+			}
+			return a.damageReduceAmount * 5 + prot + (int) a.toughness;
 		}
 	}
 

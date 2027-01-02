@@ -212,6 +212,24 @@ async function run(t) {
   await key('ShiftRight'); await wait(800);
   if ((await screen()).name !== 'null') problem('Right Shift did not close the menu');
   await say('/gamerule doDaylightCycle false');
+  // HUD editor from the menu: switch the armor display on and drag the watermark down
+  await key('ShiftRight'); await wait(1200);
+  await click(90, 9, true);
+  if (!/HudEditor/.test((await screen()).name)) problem('Edit HUD did not open the editor, screen ' + (await screen()).name);
+  await shot('06b-hud-editor');
+  {
+    const c = await screen(); const f = W / c.sw;
+    await page.mouse.click((c.sw - 20) * f, (c.sh - 10) * f, { button: 'right' }); await wait(700);
+    await page.mouse.move(40 * f, 10 * f); await wait(200); await page.mouse.down(); await wait(200);
+    await page.mouse.move(60 * f, 30 * f); await wait(200); await page.mouse.move(70 * f, 52 * f); await wait(400);
+    await page.mouse.up(); await wait(700);
+  }
+  const at = () => page.evaluate(() => (/^HUD\.Watermark layout=(.*)$/m.exec(window.__saved || '') || [])[1]);
+  const moved = await at();
+  if (!moved || moved === '0,0,4,4,100') problem('dragging in the HUD editor did nothing: ' + moved);
+  note('watermark layout is now ' + moved);
+  await key('Escape'); await wait(600); await key('Escape'); await wait(600);
+  if ((await screen()).name !== 'null') { await key('ShiftRight'); await wait(600); }
   await say('.friend add Steve');
   await say('.set killaura range 4.5');
   await say('.toggle fullbright');

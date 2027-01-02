@@ -6,6 +6,7 @@ import java.util.List;
 
 import net.fluxus.gui.ClickGui;
 import net.fluxus.gui.Hud;
+import net.fluxus.gui.HudEditor;
 import net.fluxus.hacks.BlockHacks;
 import net.fluxus.hacks.CombatHacks;
 import net.fluxus.hacks.CrystalHacks;
@@ -40,7 +41,7 @@ import net.minecraft.util.text.TextComponentString;
 public final class FluxusClient {
 
 	public static final String NAME = "FluxusXP";
-	public static final String VERSION = "2.4";
+	public static final String VERSION = "2.5";
 
 	private static final String CONFIG_KEY = "fluxusxp_config_v1";
 
@@ -48,6 +49,7 @@ public final class FluxusClient {
 
 	// direct references for the hooks and for modules that work together
 	public static CombatHacks.AntiKnockback antiKnockback;
+	public static CombatHacks.Killaura killaura;
 	public static CombatHacks.Reach reach;
 	public static CombatHacks.Hitbox hitbox;
 	public static CombatHacks.AutoSword autoSword;
@@ -86,6 +88,11 @@ public final class FluxusClient {
 	private static boolean ready;
 	private static boolean loading;
 	private static EntityPlayerSP lastPlayer;
+	/** set by .hud: the chat closes the screen that is open after a command, so the editor has to wait */
+	private static boolean openEditor;
+	/** times of the last attack clicks */
+	private static final long[] CLICKS = new long[32];
+	private static int clickCount;
 
 	// dev console: a small ring buffer of recent events
 	private static final int LOG_MAX = 80;
@@ -139,7 +146,7 @@ public final class FluxusClient {
 		register(new CrystalHacks.CrystalAura());
 		register(new CrystalHacks.BedBomber());
 		register(new CrystalHacks.HoleFiller());
-		register(new CombatHacks.Killaura());
+		register(killaura = new CombatHacks.Killaura());
 		register(new CombatHacks.MultiAura());
 		register(new CombatHacks.ClickAura());
 		register(new CombatHacks.TriggerBot());
@@ -337,6 +344,10 @@ public final class FluxusClient {
 		if (mc.world == null || mc.player == null) {
 			return;
 		}
+		if (openEditor) {
+			openEditor = false;
+			mc.displayGuiScreen(new HudEditor(null));
+		}
 		if (mc.player != lastPlayer) {
 			lastPlayer = mc.player;
 			for (int i = 0; i < modules.size(); ++i) {
@@ -471,6 +482,22 @@ public final class FluxusClient {
 
 	public static boolean onMiddleClick() {
 		return on(teams) && teams.middleClick();
+	}
+
+	/** a press of the attack button */
+	public static void onClick() {
+		CLICKS[clickCount++ % CLICKS.length] = System.currentTimeMillis();
+	}
+
+	public static int clicksPerSecond() {
+		long since = System.currentTimeMillis() - 1000L;
+		int n = 0;
+		for (int i = 0; i < CLICKS.length; ++i) {
+			if (CLICKS[i] > since) {
+				++n;
+			}
+		}
+		return n;
 	}
 
 	public static void onAttack(Entity target) {
@@ -974,7 +1001,7 @@ public final class FluxusClient {
 	private static void command(String[] a) {
 		String c = a[0].toLowerCase();
 		if (c.equals("help")) {
-			chat("commands: toggle, bind, binds, friend, goto, set, config, prefix, panic");
+			chat("commands: toggle, bind, binds, friend, goto, set, config, hud, prefix, panic");
 			chat("e.g. " + commandPrefix + "toggle killaura   " + commandPrefix + "friend add Steve   " + commandPrefix
 					+ "goto 100 -40");
 		} else if (c.equals("prefix") && a.length > 1) {
@@ -1113,6 +1140,8 @@ public final class FluxusClient {
 			} else {
 				chat("config save|load|list <name>");
 			}
+		} else if (c.equals("hud")) {
+			openEditor = true;
 		} else if (c.equals("panic")) {
 			disableAll();
 			chat("everything off");

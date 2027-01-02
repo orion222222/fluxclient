@@ -9,6 +9,7 @@ import net.fluxus.FluxusClient;
 import net.fluxus.module.Category;
 import net.fluxus.module.Mod;
 import net.fluxus.setting.BoolSetting;
+import net.fluxus.setting.LayoutSetting;
 import net.fluxus.setting.ModeSetting;
 import net.fluxus.setting.NumSetting;
 import net.fluxus.setting.Setting;
@@ -31,6 +32,7 @@ public class ClickGui extends GuiScreen {
 	private static final int NUM_H = 17;
 	private static final int BAR_H = 14;
 	private static final int GAP = 4;
+	private static final int BAR_W = 236;
 
 	private static final String LAYOUT_KEY = "fluxusxp_gui_v1";
 	private static final Category[] CATS = Category.values();
@@ -202,7 +204,10 @@ public class ClickGui extends GuiScreen {
 			if (open.contains(m)) {
 				out.add(new Row(Row.KEYBIND, m, null));
 				for (int j = 0; j < m.settings.size(); ++j) {
-					out.add(new Row(Row.SETTING, m, m.settings.get(j)));
+					// places are easier to drag than to type, see HudEditor
+					if (!(m.settings.get(j) instanceof LayoutSetting)) {
+						out.add(new Row(Row.SETTING, m, m.settings.get(j)));
+					}
 				}
 				out.add(new Row(Row.RESET, m, null));
 			}
@@ -366,7 +371,7 @@ public class ClickGui extends GuiScreen {
 	}
 
 	private int barX() {
-		return (this.width - 180) / 2;
+		return (this.width - BAR_W) / 2;
 	}
 
 	private int barY() {
@@ -377,7 +382,7 @@ public class ClickGui extends GuiScreen {
 		FontRenderer fr = this.fontRendererObj;
 		int x = barX();
 		int y = barY();
-		drawRect(x - 1, y - 1, x + 181, y + BAR_H + 1, Theme.TEXT_DIM);
+		drawRect(x - 1, y - 1, x + BAR_W + 1, y + BAR_H + 1, Theme.TEXT_DIM);
 		drawRect(x, y, x + 130, y + BAR_H, Theme.BLACK);
 		boolean idle = search.isEmpty() && !typing;
 		String text = idle ? "Search" : fr.trimStringToWidth(search, 116, true);
@@ -388,6 +393,10 @@ public class ClickGui extends GuiScreen {
 		boolean over = inside(mx, my, x + 131, y, 49, BAR_H);
 		drawRect(x + 131, y, x + 180, y + BAR_H, over ? Theme.WHITE : Theme.BLACK);
 		fr.drawString("All off", x + 131 + (49 - fr.getStringWidth("All off")) / 2, y + 3,
+				over ? Theme.BLACK : Theme.WHITE);
+		over = inside(mx, my, x + 181, y, 55, BAR_H);
+		drawRect(x + 181, y, x + BAR_W, y + BAR_H, over ? Theme.WHITE : Theme.BLACK);
+		fr.drawString("Edit HUD", x + 181 + (55 - fr.getStringWidth("Edit HUD")) / 2, y + 3,
 				over ? Theme.BLACK : Theme.WHITE);
 	}
 
@@ -420,7 +429,7 @@ public class ClickGui extends GuiScreen {
 
 	/** the topmost column under the mouse, or -1 */
 	private int columnAt(int mx, int my) {
-		if (inside(mx, my, barX() - 1, barY() - 1, 182, BAR_H + 2)) {
+		if (inside(mx, my, barX() - 1, barY() - 1, BAR_W + 2, BAR_H + 2)) {
 			return -1;
 		}
 		for (int i = order.length - 1; i >= 0; --i) {
@@ -461,8 +470,10 @@ public class ClickGui extends GuiScreen {
 		}
 		typing = false;
 		layout();
-		if (inside(mx, my, barX(), barY(), 180, BAR_H)) {
-			if (mx >= barX() + 131) {
+		if (inside(mx, my, barX(), barY(), BAR_W, BAR_H)) {
+			if (mx >= barX() + 181) {
+				this.mc.displayGuiScreen(new HudEditor(this));
+			} else if (mx >= barX() + 131) {
 				FluxusClient.disableAll();
 			} else {
 				typing = true;
