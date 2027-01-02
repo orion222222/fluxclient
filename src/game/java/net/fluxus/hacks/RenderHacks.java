@@ -643,6 +643,9 @@ public final class RenderHacks {
 
 		@Override
 		public void onRender3D(float pt) {
+			if (mc.getRenderManager().renderViewEntity == null) {
+				return; // the first frames in a world, the game draws no entities yet either
+			}
 			List<Entity> list = mc.world.loadedEntityList;
 			boolean started = false;
 			try {
