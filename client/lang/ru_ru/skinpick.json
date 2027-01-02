@@ -1,0 +1,11 @@
+{
+  "skinpick.skin": "Скин",
+  "skinpick.model.classic": "Классическая",
+  "skinpick.model.slim": "Тонкая",
+  "skinpick.model": "Модель: %s",
+  "skinpick.upload": "Загрузить скин...",
+  "skinpick.drop_file": "Перетащите файл скина",
+  "skinpick.delete": "Удалить скин",
+  "skinpick.rejected": "Это не PNG скина",
+  "skinpick.preset.zombie": "Зомби"
+}

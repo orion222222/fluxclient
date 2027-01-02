@@ -1,0 +1,291 @@
+use std::f32::consts::FRAC_PI_2;
+
+use crate::entities::geom::{BakedModel, CubeList, Grow, LayerDef, MeshDef, PartPose, PartState};
+use crate::entities::state::EntityState;
+use crate::renderer::anim::ArmPose;
+
+use super::humanoid::{self, ArmPoses, Limbs, rot_lerp_rad};
+
+pub fn setup_anim(model: &BakedModel, parts: &mut [PartState], st: &EntityState) {
+    let poses = humanoid::mob_arm_poses(st);
+    let mut l = Limbs::load(model, parts);
+    humanoid::pose_humanoid_with(&mut l, st, poses, humanoid::zombie_setup_attack);
+    l.store(parts);
+}
+
+pub fn husk_layer() -> LayerDef {
+    LayerDef::create(
+        humanoid::create_mesh(Grow::NONE, 0.0).scaling(1.0625),
+        64,
+        64,
+    )
+}
+
+pub fn giant_layer() -> LayerDef {
+    LayerDef::create(humanoid::create_mesh(Grow::NONE, 0.0).scaling(6.0), 64, 64)
+}
+
+pub fn baby_zombie_layer_grow(g: Grow) -> LayerDef {
+    let mut mesh = MeshDef::new();
+    let root = mesh.root();
+    root.part_grow(
+        "body",
+        (16, 16),
+        [-2.0, -2.5, -1.0, 4.0, 5.0, 2.0],
+        g,
+        PartPose::offset(0.0, 17.5, 0.0),
+    );
+    let head = root.child(
+        "head",
+        CubeList::new()
+            .tex_offs(3, 3)
+            .add_box_grow(-3.0, -6.25, -3.0, 6.0, 6.0, 6.0, Grow::all(0.0))
+            .tex_offs(35, 3)
+            .add_box_grow(-3.0, -6.15, -3.0, 6.0, 6.0, 6.0, Grow::all(0.25)),
+        PartPose::offset(0.0, 15.25, 0.0),
+    );
+    head.child("hat", CubeList::new(), PartPose::ZERO);
+    root.part_grow(
+        "right_arm",
+        (36, 16),
+        [-1.0, -0.5, -1.0, 2.0, 5.0, 2.0],
+        g,
+        PartPose::offset(-3.0, 15.5, 0.0),
+    );
+    root.part_grow(
+        "left_arm",
+        (28, 16),
+        [-1.0, -0.5, -1.0, 2.0, 5.0, 2.0],
+        g,
+        PartPose::offset(3.0, 15.5, 0.0),
+    );
+    root.part_grow(
+        "right_leg",
+        (8, 16),
+        [-1.0, 0.0, -1.0, 2.0, 4.0, 2.0],
+        g,
+        PartPose::offset(-1.0, 20.0, 0.0),
+    );
+    root.part_grow(
+        "left_leg",
+        (0, 16),
+        [-1.0, 0.0, -1.0, 2.0, 4.0, 2.0],
+        g,
+        PartPose::offset(1.0, 20.0, 0.0),
+    );
+    LayerDef::create(mesh, 64, 64)
+}
+
+pub fn baby_zombie_layer() -> LayerDef {
+    baby_zombie_layer_grow(Grow::NONE)
+}
+
+pub fn drowned_layer_grow(g: Grow) -> LayerDef {
+    let mut mesh = humanoid::create_mesh(g, 0.0);
+    let root = mesh.root();
+    root.part_grow(
+        "left_arm",
+        (32, 48),
+        [-1.0, -2.0, -2.0, 4.0, 12.0, 4.0],
+        g,
+        PartPose::offset(5.0, 2.0, 0.0),
+    );
+    root.part_grow(
+        "left_leg",
+        (16, 48),
+        [-2.0, 0.0, -2.0, 4.0, 12.0, 4.0],
+        g,
+        PartPose::offset(1.9, 12.0, 0.0),
+    );
+    LayerDef::create(mesh, 64, 64)
+}
+
+pub fn drowned_layer() -> LayerDef {
+    drowned_layer_grow(Grow::NONE)
+}
+
+pub fn drowned_outer_layer() -> LayerDef {
+    drowned_layer_grow(Grow::all(humanoid::OVERLAY_SCALE))
+}
+
+pub fn baby_drowned_outer_layer() -> LayerDef {
+    baby_zombie_layer_grow(Grow::all(humanoid::OVERLAY_SCALE))
+}
+
+pub fn drowned_arm_poses(st: &EntityState) -> ArmPoses {
+    let mut poses = humanoid::mob_arm_poses(st);
+    if st.extras.aggressive && st.extras.main_hand.id == "trident" {
+        if st.extras.left_handed {
+            poses.left = ArmPose::ThrowTrident;
+        } else {
+            poses.right = ArmPose::ThrowTrident;
+        }
+    }
+    poses
+}
+
+pub fn drowned_setup_anim(model: &BakedModel, parts: &mut [PartState], st: &EntityState) {
+    let poses = drowned_arm_poses(st);
+    let mut l = Limbs::load(model, parts);
+    humanoid::pose_humanoid_overrides(
+        &mut l,
+        st,
+        poses,
+        humanoid::zombie_setup_attack,
+        Some(drowned_swim),
+    );
+    l.store(parts);
+}
+
+fn drowned_swim(l: &mut Limbs, st: &EntityState, _pos: f32, swim: f32) {
+    let flail = (0.1 * st.age_ticks).sin();
+    l.right_arm.x_rot = rot_lerp_rad(swim, l.right_arm.x_rot, -2.513_274_2) + swim * 0.35 * flail;
+    l.left_arm.x_rot = rot_lerp_rad(swim, l.left_arm.x_rot, -2.513_274_2) - swim * 0.35 * flail;
+    l.right_arm.z_rot = rot_lerp_rad(swim, l.right_arm.z_rot, -0.15);
+    l.left_arm.z_rot = rot_lerp_rad(swim, l.left_arm.z_rot, 0.15);
+    l.left_leg.x_rot -= swim * 0.55 * flail;
+    l.right_leg.x_rot += swim * 0.55 * flail;
+    l.head.x_rot = 0.0;
+}
+
+pub fn zombie_villager_layer() -> LayerDef {
+    let mut mesh = humanoid::create_mesh(Grow::NONE, 0.0);
+    let root = mesh.root();
+    let head = root.child(
+        "head",
+        CubeList::new()
+            .tex_offs(0, 0)
+            .add_box(-4.0, -10.0, -4.0, 8.0, 10.0, 8.0)
+            .tex_offs(24, 0)
+            .add_box(-1.0, -3.0, -6.0, 2.0, 4.0, 2.0),
+        PartPose::ZERO,
+    );
+    let hat = head.part_grow(
+        "hat",
+        (32, 0),
+        [-4.0, -10.0, -4.0, 8.0, 10.0, 8.0],
+        Grow::all(0.5),
+        PartPose::ZERO,
+    );
+    hat.part(
+        "hat_rim",
+        (30, 47),
+        [-8.0, -8.0, -6.0, 16.0, 16.0, 1.0],
+        PartPose::rotation(-FRAC_PI_2, 0.0, 0.0),
+    );
+    root.child(
+        "body",
+        CubeList::new()
+            .tex_offs(16, 20)
+            .add_box(-4.0, 0.0, -3.0, 8.0, 12.0, 6.0)
+            .tex_offs(0, 38)
+            .add_box_grow(-4.0, 0.0, -3.0, 8.0, 20.0, 6.0, Grow::all(0.05)),
+        PartPose::ZERO,
+    );
+    root.part(
+        "right_arm",
+        (44, 22),
+        [-3.0, -2.0, -2.0, 4.0, 12.0, 4.0],
+        PartPose::offset(-5.0, 2.0, 0.0),
+    );
+    root.part_mirror(
+        "left_arm",
+        (44, 22),
+        [-1.0, -2.0, -2.0, 4.0, 12.0, 4.0],
+        Grow::NONE,
+        PartPose::offset(5.0, 2.0, 0.0),
+    );
+    root.part(
+        "right_leg",
+        (0, 22),
+        [-2.0, 0.0, -2.0, 4.0, 12.0, 4.0],
+        PartPose::offset(-2.0, 12.0, 0.0),
+    );
+    root.part_mirror(
+        "left_leg",
+        (0, 22),
+        [-2.0, 0.0, -2.0, 4.0, 12.0, 4.0],
+        Grow::NONE,
+        PartPose::offset(2.0, 12.0, 0.0),
+    );
+    LayerDef::create(mesh, 64, 64)
+}
+
+pub fn zombie_villager_no_hat_layer() -> LayerDef {
+    let mut layer = zombie_villager_layer();
+    humanoid::clear_cubes(layer.mesh.root(), &["head", "head/hat", "head/hat/hat_rim"]);
+    layer
+}
+
+pub fn baby_zombie_villager_layer() -> LayerDef {
+    let mut mesh = MeshDef::new();
+    let root = mesh.root();
+    root.child(
+        "body",
+        CubeList::new()
+            .tex_offs(0, 15)
+            .add_box(-2.0, -2.75, -1.5, 4.0, 5.0, 3.0)
+            .tex_offs(16, 22)
+            .add_box_grow(-2.0, -2.75, -1.5, 4.0, 6.0, 3.0, Grow::all(0.1)),
+        PartPose::offset(0.0, 18.75, 0.0),
+    );
+    let head = root.part(
+        "head",
+        (0, 0),
+        [-4.0, -8.0, -3.5, 8.0, 8.0, 7.0],
+        PartPose::offset(0.0, 16.0, 0.0),
+    );
+    head.part_grow(
+        "hat",
+        (0, 31),
+        [-4.0, -4.0, -3.5, 8.0, 8.0, 7.0],
+        Grow::all(0.3),
+        PartPose::offset(0.0, -4.0, 0.0),
+    );
+    head.part(
+        "hat_rim",
+        (0, 46),
+        [-7.0, -0.5, -6.0, 14.0, 1.0, 12.0],
+        PartPose::offset(0.0, -4.5, 0.0),
+    );
+    head.part(
+        "nose",
+        (23, 0),
+        [-1.0, -1.0, -0.5, 2.0, 2.0, 1.0],
+        PartPose::offset(0.0, -1.0, -4.0),
+    );
+    root.part(
+        "right_arm",
+        (24, 15),
+        [-1.0, -0.5, -1.0, 2.0, 5.0, 2.0],
+        PartPose::offset(-3.0, 15.5, 0.0),
+    );
+    root.part(
+        "left_arm",
+        (16, 15),
+        [-1.0, -0.5, -1.0, 2.0, 5.0, 2.0],
+        PartPose::offset(3.0, 15.5, 0.0),
+    );
+    root.part(
+        "right_leg",
+        (8, 23),
+        [-1.0, -0.5, -1.0, 2.0, 3.0, 2.0],
+        PartPose::offset(-1.0, 21.5, 0.0),
+    );
+    root.part(
+        "left_leg",
+        (0, 23),
+        [-1.0, -0.5, -1.0, 2.0, 3.0, 2.0],
+        PartPose::offset(1.0, 21.5, 0.0),
+    );
+    LayerDef::create(mesh, 64, 64)
+}
+
+pub fn baby_zombie_villager_no_hat_layer() -> LayerDef {
+    let mut layer = baby_zombie_villager_layer();
+    humanoid::clear_cubes(
+        layer.mesh.root(),
+        &["head", "head/hat", "head/hat_rim", "head/nose"],
+    );
+    layer
+}

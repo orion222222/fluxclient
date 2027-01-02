@@ -1,0 +1,13 @@
+{
+  "title.edit_profile": "Изменить профиль",
+  "title.disclaimer": "Не связано с Mojang или Microsoft.",
+  "title.open_credits": "(Открыть титры)",
+  "title.update_available": "Доступно обновление: %s",
+  "title.update_check.title": "Проверять обновления?",
+  "title.update_check.message": "Torch Client может раз в день проверять github.com на наличие новой версии.\nКнопка «Сбросить проверку обновлений» в разделе «Управление данными» снова задаст этот вопрос.",
+  "title.fullscreen": "Полноэкранный режим",
+  "title.exit_fullscreen": "Выйти из полноэкранного режима",
+  "title.eagler_mode": "Режим Eagler (wss:// включён)",
+  "title.singleplayer_tip": "Экспериментально - SteelMC - Не все функции",
+  "title.singleplayer_soon": "Одиночная игра (скоро)"
+}

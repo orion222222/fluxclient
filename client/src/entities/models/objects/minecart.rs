@@ -1,0 +1,37 @@
+use crate::entities::geom::{LayerDef, MeshDef, PartPose};
+
+pub fn layer() -> LayerDef {
+    let mut mesh = MeshDef::new();
+    let root = mesh.root();
+    root.part(
+        "bottom",
+        (0, 10),
+        [-10.0, -8.0, -1.0, 20.0, 16.0, 2.0],
+        PartPose::offset_rotation(0.0, 4.0, 0.0, 1.570_796_4, 0.0, 0.0),
+    );
+    root.part(
+        "front",
+        (0, 0),
+        [-8.0, -9.0, -1.0, 16.0, 8.0, 2.0],
+        PartPose::offset_rotation(-9.0, 4.0, 0.0, 0.0, 4.712_389, 0.0),
+    );
+    root.part(
+        "back",
+        (0, 0),
+        [-8.0, -9.0, -1.0, 16.0, 8.0, 2.0],
+        PartPose::offset_rotation(9.0, 4.0, 0.0, 0.0, 1.570_796_4, 0.0),
+    );
+    root.part(
+        "left",
+        (0, 0),
+        [-8.0, -9.0, -1.0, 16.0, 8.0, 2.0],
+        PartPose::offset_rotation(0.0, 4.0, -7.0, 0.0, 3.141_592_7, 0.0),
+    );
+    root.part(
+        "right",
+        (0, 0),
+        [-8.0, -9.0, -1.0, 16.0, 8.0, 2.0],
+        PartPose::offset(0.0, 4.0, 7.0),
+    );
+    LayerDef::create(mesh, 64, 32)
+}

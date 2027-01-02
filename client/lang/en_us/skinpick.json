@@ -1,0 +1,11 @@
+{
+  "skinpick.skin": "Skin",
+  "skinpick.model.classic": "Classic",
+  "skinpick.model.slim": "Slim",
+  "skinpick.model": "Model: %s",
+  "skinpick.upload": "Upload Skin...",
+  "skinpick.drop_file": "Drop Skin File",
+  "skinpick.delete": "Delete Skin",
+  "skinpick.rejected": "Not a skin PNG",
+  "skinpick.preset.zombie": "Zombie"
+}

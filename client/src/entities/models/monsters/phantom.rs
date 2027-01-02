@@ -1,0 +1,73 @@
+use crate::entities::geom::{BakedModel, Grow, LayerDef, MeshDef, PartPose, PartState};
+use crate::entities::state::EntityState;
+use crate::util::mth::DEG_TO_RAD;
+
+pub fn layer() -> LayerDef {
+    let mut mesh = MeshDef::new();
+    let body = mesh.root().part(
+        "body",
+        (0, 8),
+        [-3.0, -2.0, -8.0, 5.0, 3.0, 9.0],
+        PartPose::rotation(-0.1, 0.0, 0.0),
+    );
+    let tail_base = body.part(
+        "tail_base",
+        (3, 20),
+        [-2.0, 0.0, 0.0, 3.0, 2.0, 6.0],
+        PartPose::offset(0.0, -2.0, 1.0),
+    );
+    tail_base.part(
+        "tail_tip",
+        (4, 29),
+        [-1.0, 0.0, 0.0, 1.0, 1.0, 6.0],
+        PartPose::offset(0.0, 0.5, 6.0),
+    );
+    let left_wing_base = body.part(
+        "left_wing_base",
+        (23, 12),
+        [0.0, 0.0, 0.0, 6.0, 2.0, 9.0],
+        PartPose::offset_rotation(2.0, -2.0, -8.0, 0.0, 0.0, 0.1),
+    );
+    left_wing_base.part(
+        "left_wing_tip",
+        (16, 24),
+        [0.0, 0.0, 0.0, 13.0, 1.0, 9.0],
+        PartPose::offset_rotation(6.0, 0.0, 0.0, 0.0, 0.0, 0.1),
+    );
+    let right_wing_base = body.part_mirror(
+        "right_wing_base",
+        (23, 12),
+        [-6.0, 0.0, 0.0, 6.0, 2.0, 9.0],
+        Grow::NONE,
+        PartPose::offset_rotation(-3.0, -2.0, -8.0, 0.0, 0.0, -0.1),
+    );
+    right_wing_base.part_mirror(
+        "right_wing_tip",
+        (16, 24),
+        [-13.0, 0.0, 0.0, 13.0, 1.0, 9.0],
+        Grow::NONE,
+        PartPose::offset_rotation(-6.0, 0.0, 0.0, 0.0, 0.0, -0.1),
+    );
+    body.part(
+        "head",
+        (0, 0),
+        [-4.0, -2.0, -5.0, 7.0, 3.0, 5.0],
+        PartPose::offset_rotation(0.0, 1.0, -7.0, 0.2, 0.0, 0.0),
+    );
+    LayerDef::create(mesh, 64, 64)
+}
+
+pub fn setup_anim(model: &BakedModel, parts: &mut [PartState], st: &EntityState) {
+    const FLAP_AMOUNT: f32 = 16.0;
+    let anim = st.extras.flap_time * 7.448451 * DEG_TO_RAD;
+
+    let z_rot = anim.cos() * FLAP_AMOUNT * DEG_TO_RAD;
+    parts[model.id("left_wing_base")].z_rot = z_rot;
+    parts[model.id("left_wing_tip")].z_rot = z_rot;
+    parts[model.id("right_wing_base")].z_rot = -z_rot;
+    parts[model.id("right_wing_tip")].z_rot = -z_rot;
+
+    let tail = -(5.0 + (anim * 2.0).cos() * 5.0) * DEG_TO_RAD;
+    parts[model.id("tail_base")].x_rot = tail;
+    parts[model.id("tail_tip")].x_rot = tail;
+}
