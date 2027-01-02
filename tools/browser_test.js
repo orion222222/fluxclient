@@ -76,11 +76,22 @@ function moduleNames() {
   page.on('request', (r) => { const u = r.url(); if (!/^(data|blob|file):/.test(u)) requests.push(u); });
   page.on('websocket', (w) => requests.push(w.url()));
   page.on('pageerror', (e) => problem('page error: ' + String(e && e.stack || e).slice(0, 600)));
+  const seen = {};
+  let details = 0;
   const watch = (where) => (m) => {
     const t = m.text();
     lines.push(where + ' ' + m.type() + ' ' + t);
     if (/CRASH REPORT|hit an error|FAILED|Exception|StackOverflow|is not a function|Cannot read prop/.test(t)) {
-      problem(where + ': ' + t.slice(0, 600));
+      // the same message again is only counted; the lines after the first one usually hold the cause
+      const id = t.replace(/^\[[^\]]*\]/, '').replace(/\d+/g, '#').slice(0, 200);
+      seen[id] = (seen[id] || 0) + 1;
+      if (seen[id] === 1) {
+        problem(where + ': ' + t.slice(0, 900));
+        details = 6;
+      }
+    } else if (details > 0 && m.type() === 'error') {
+      --details;
+      note('    ' + t.slice(0, 300));
     }
   };
   page.on('console', watch('game'));
@@ -207,6 +218,9 @@ async function run(t) {
   await say('.toggle fullbright');
   if (!(await enabled()).has('Fullbright')) problem('.toggle did not switch Fullbright on');
   await shot('07-commands');
+  await key('F5'); await wait(2500); await shot('07b-behind'); await key('F5'); await wait(2500); await shot('07c-front'); await key('F5');
+  } else {
+  await key('F5'); await wait(3000); await shot('07b-behind'); await key('F5'); await key('F5');
   }
   await key('Escape'); await wait(1500);
   await shot('08-pause');
