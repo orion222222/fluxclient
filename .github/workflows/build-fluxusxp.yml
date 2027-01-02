@@ -45,7 +45,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && npm --prefix "$RUNNER_TEMP/pw" install --silent playwright-core@1.49.1
           CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
-            node tools/browser_test.js FluxusXP.html browser-test
+            node tools/_probe.js FluxusXP.html browser-test
       - name: Show the test result
         if: always()
         shell: bash
