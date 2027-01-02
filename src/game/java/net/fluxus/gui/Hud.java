@@ -10,6 +10,7 @@ import net.fluxus.hacks.RenderHacks.HudMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiChat;
 import net.minecraft.potion.PotionEffect;
 
 /**
@@ -191,7 +192,8 @@ public final class Hud {
 		int posW = fr.getStringWidth(pos);
 		int w = labelW + 6 + posW + 6 + fr.getStringWidth(face) + 10;
 		int x = 4;
-		int y = height - 16;
+		// the chat input covers the bottom line while it is open
+		int y = height - (mc.currentScreen instanceof GuiChat ? 30 : 16);
 		Gui.drawRect(x, y, x + w, y + 12, Theme.HUD_BG);
 		Gui.drawRect(x, y, x + 2, y + 12, Theme.ACCENT);
 		fr.drawStringWithShadow(label, (float) (x + 7), (float) (y + 2), Theme.TEXT_DIM);

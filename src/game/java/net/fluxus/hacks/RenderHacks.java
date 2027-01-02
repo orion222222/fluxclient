@@ -213,6 +213,10 @@ public final class RenderHacks {
 
 		@Override
 		public void onRender3D(float pt) {
+			if (FluxusClient.freecamActive()) {
+				// the view is the camera's, not the direction you would throw in
+				return;
+			}
 			EntityPlayerSP p = mc.player;
 			Item item = p.getHeldItemMainhand().getItem();
 			double side = -1.0D;

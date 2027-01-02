@@ -190,6 +190,9 @@ public class PlayerControllerMP {
 	 * Called when the player is hitting a block with an item.
 	 */
 	public boolean clickBlock(BlockPos loc, EnumFacing face) {
+		if (!net.fluxus.FluxusClient.mayUseBlock(loc)) {
+			return false;
+		}
 		net.fluxus.FluxusClient.onBlockBreaking(loc);
 		if (this.currentGameType.isAdventure()) {
 			if (this.currentGameType == GameType.SPECTATOR) {
@@ -269,6 +272,10 @@ public class PlayerControllerMP {
 	}
 
 	public boolean onPlayerDamageBlock(BlockPos posBlock, EnumFacing directionFacing) {
+		if (!net.fluxus.FluxusClient.mayUseBlock(posBlock)) {
+			this.resetBlockRemoving();
+			return false;
+		}
 		net.fluxus.FluxusClient.onBlockBreaking(posBlock);
 		this.syncCurrentPlayItem();
 
@@ -382,6 +389,9 @@ public class PlayerControllerMP {
 
 	public EnumActionResult processRightClickBlock(EntityPlayerSP player, WorldClient worldIn, BlockPos stack,
 			EnumFacing pos, Vec3d facing, EnumHand vec) {
+		if (!net.fluxus.FluxusClient.mayUseBlock(stack)) {
+			return EnumActionResult.FAIL;
+		}
 		this.syncCurrentPlayItem();
 		ItemStack itemstack = player.getHeldItem(vec);
 		float f = (float) (facing.xCoord - (double) stack.getX());

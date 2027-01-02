@@ -183,6 +183,11 @@ public final class CrystalHacks {
 		}
 
 		@Override
+		public void onNewPlayer() {
+			onEnable();
+		}
+
+		@Override
 		public void onDisable() {
 			placeAt = null;
 			breakAt = null;
@@ -440,6 +445,7 @@ public final class CrystalHacks {
 		private final BoolSetting leave = add(new BoolSetting("Off when you move up", true)
 				.describe("Turns itself off when you jump or step out."));
 		private double startY;
+		private double lastY;
 
 		public Surround() {
 			super("Surround", "Walls obsidian around your feet against crystals");
@@ -448,7 +454,12 @@ public final class CrystalHacks {
 
 		@Override
 		public void onEnable() {
-			startY = mc.player.posY;
+			startY = lastY = mc.player.posY;
+		}
+
+		@Override
+		public void onNewPlayer() {
+			onEnable();
 		}
 
 		@Override
@@ -460,6 +471,11 @@ public final class CrystalHacks {
 		@Override
 		public void onPreUpdate() {
 			EntityPlayerSP p = mc.player;
+			if (Math.abs(p.posY - lastY) > 2.0D) {
+				// put somewhere else by the server, as on joining: that isn't moving up
+				startY = p.posY;
+			}
+			lastY = p.posY;
 			if (leave.get() && p.posY > startY + 0.4D) {
 				setEnabled(false);
 				return;

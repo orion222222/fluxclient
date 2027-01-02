@@ -96,6 +96,10 @@ public abstract class Mod {
 	public void onDisable() {
 	}
 
+	/** you are a new player entity: another world or server, or a respawn. Forget positions and slots here */
+	public void onNewPlayer() {
+	}
+
 	/** client tick, only called while a world is loaded */
 	public void onTick() {
 	}
@@ -127,6 +131,17 @@ public abstract class Mod {
 	/** extra text shown next to the name in the module list */
 	public String getSuffix() {
 		return null;
+	}
+
+	public final void runNewPlayer() {
+		if (pending) {
+			return;
+		}
+		try {
+			onNewPlayer();
+		} catch (Throwable t) {
+			fail(t);
+		}
 	}
 
 	public final void runTick() {

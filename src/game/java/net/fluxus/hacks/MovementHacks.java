@@ -105,6 +105,9 @@ public final class MovementHacks {
 	}
 
 	public static final class CreativeFlight extends Mod {
+		/** the server allows flying by itself, as with /fly */
+		private boolean granted;
+
 		public CreativeFlight() {
 			super("CreativeFlight", "Lets you fly like in creative mode", Category.MOVEMENT);
 		}
@@ -113,20 +116,29 @@ public final class MovementHacks {
 		public void onEnable() {
 			FluxusClient.disable("Flight");
 			FluxusClient.disable("Jetpack");
+			granted = mc.player != null && mc.player.capabilities.allowFlying;
+		}
+
+		@Override
+		public void onNewPlayer() {
+			granted = mc.player.capabilities.allowFlying;
 		}
 
 		@Override
 		public void onDisable() {
 			if (mc.player != null) {
-				boolean creative = mc.player.capabilities.isCreativeMode;
-				mc.player.capabilities.isFlying = creative && !mc.player.onGround;
-				mc.player.capabilities.allowFlying = creative || mc.player.isSpectator();
+				boolean may = granted || mc.player.capabilities.isCreativeMode || mc.player.isSpectator();
+				mc.player.capabilities.isFlying = may && mc.player.capabilities.isFlying;
+				mc.player.capabilities.allowFlying = may;
 			}
 		}
 
 		@Override
 		public void onPreUpdate() {
-			mc.player.capabilities.allowFlying = true;
+			if (!mc.player.capabilities.allowFlying) {
+				granted = false;
+				mc.player.capabilities.allowFlying = true;
+			}
 		}
 	}
 
@@ -516,6 +528,11 @@ public final class MovementHacks {
 				return ((GuiContainerCreative) mc.currentScreen).getSelectedTabIndex() != CreativeTabs.SEARCH
 						.getTabIndex();
 			}
+			if (mc.currentScreen instanceof net.minecraft.client.gui.recipebook.IRecipeShownListener
+					&& ((net.minecraft.client.gui.recipebook.IRecipeShownListener) mc.currentScreen).func_194310_f()
+							.isTyping()) {
+				return false;
+			}
 			if (mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory) {
 				return true;
 			}
@@ -705,6 +722,11 @@ public final class MovementHacks {
 		}
 
 		@Override
+		public void onNewPlayer() {
+			setEnabled(false);
+		}
+
+		@Override
 		public void onPreUpdate() {
 			EntityPlayerSP p = mc.player;
 			double dx = (double) goal.getX() + 0.5D - p.posX;
@@ -751,6 +773,15 @@ public final class MovementHacks {
 			waypoint = false;
 			releaseKey(mc.gameSettings.keyBindForward);
 			releaseKey(mc.gameSettings.keyBindJump);
+		}
+
+		@Override
+		public void onNewPlayer() {
+			// those coordinates belong to another world, or you died on the way
+			if (waypoint) {
+				setEnabled(false);
+				FluxusClient.chat("goto stopped");
+			}
 		}
 
 		private void walkTo(double tx, double tz) {

@@ -40,7 +40,7 @@ import net.minecraft.util.text.TextComponentString;
 public final class FluxusClient {
 
 	public static final String NAME = "FluxusXP";
-	public static final String VERSION = "2.3";
+	public static final String VERSION = "2.4";
 
 	private static final String CONFIG_KEY = "fluxusxp_config_v1";
 
@@ -85,6 +85,7 @@ public final class FluxusClient {
 
 	private static boolean ready;
 	private static boolean loading;
+	private static EntityPlayerSP lastPlayer;
 
 	// dev console: a small ring buffer of recent events
 	private static final int LOG_MAX = 80;
@@ -336,6 +337,15 @@ public final class FluxusClient {
 		if (mc.world == null || mc.player == null) {
 			return;
 		}
+		if (mc.player != lastPlayer) {
+			lastPlayer = mc.player;
+			for (int i = 0; i < modules.size(); ++i) {
+				Mod m = modules.get(i);
+				if (m.isEnabled()) {
+					m.runNewPlayer();
+				}
+			}
+		}
 		for (int i = 0; i < modules.size(); ++i) {
 			Mod m = modules.get(i);
 			if (m.isEnabled()) {
@@ -427,7 +437,27 @@ public final class FluxusClient {
 	/** false if this hit must not go out */
 	public static boolean mayAttack(Entity target) {
 		// with Freecam you can click your own body; servers kick for that
-		return !self(target) && !(on(teams) && teams.blocksHit(target));
+		if (self(target) || on(teams) && teams.blocksHit(target)) {
+			return false;
+		}
+		// the Freecam camera can be anywhere, the body still has to be close enough
+		return !freecamActive() || target == null
+				|| Targeting.distanceToHitboxSq(Minecraft.getMinecraft().player, target) <= 36.0D;
+	}
+
+	/**
+	 * False if the block is too far from the player's body. Servers ignore such a click without an answer, the
+	 * game would show a block that isn't really gone. Only Reach and Freecam get that far.
+	 */
+	public static boolean mayUseBlock(BlockPos pos) {
+		if (!on(reach) && !freecamActive()) {
+			return true;
+		}
+		EntityPlayerSP p = Minecraft.getMinecraft().player;
+		double x = p.posX - ((double) pos.getX() + 0.5D);
+		double y = p.posY - ((double) pos.getY() + 0.5D) + 1.5D;
+		double z = p.posZ - ((double) pos.getZ() + 0.5D);
+		return x * x + y * y + z * z <= 36.0D;
 	}
 
 	/** friend or teammate; no module may pick one as a target */

@@ -18,6 +18,10 @@ public class GuiChest extends GuiContainer {
 	 */
 	private final int inventoryRows;
 
+	public String title() {
+		return this.lowerChestInventory.getDisplayName().getUnformattedText();
+	}
+
 	public GuiChest(IInventory upperInv, IInventory lowerInv) {
 		super(new ContainerChest(upperInv, lowerInv, Minecraft.getMinecraft().player));
 		this.upperChestInventory = upperInv;

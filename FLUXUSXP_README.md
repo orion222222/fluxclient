@@ -127,6 +127,10 @@ FluxusXP is not made or endorsed by the Wurst team.
   HoleFiller, HoleSnap, HoleESP, AutoGapple, AutoXP, Replenish, AutoSteal on a shulker box, ElytraFly, Strafe, AirJump,
   FastFall, AntiPush, Chams, Tracers, BlockHighlight, ViewModel, VisualRotations, PlayerESP and HealthTags on a
   FakePlayer, Criticals while sprinting, Rotations with Killaura, and every module switched on at the same time.
+- Checked for version 2.4: the auras against the ender dragon, AutoMine after the menu, AutoSword while eating,
+  AutoSteal on server menus, armor color teams, dying, changing dimension and rejoining with modules on.
+- The GitHub build also plays the finished page in Chrome (`tools/browser_test.js`): title screen, new world, every
+  module on, saving, reloading the page and rejoining. Pictures are in the `browser-test` download of each run.
 - Checked for version 2.3: Teams by scoreboard, name color and friends list, blocked hits, middle click, Killaura and
   MultiAura next to a teammate, CrystalAura with a teammate beside the target. The other players were client-side
   stand-ins, not real connections. The armor color option was not checked.
@@ -136,4 +140,4 @@ FluxusXP is not made or endorsed by the Wurst team.
   empty folder in Chromium and loads nothing else. That shows the page format works, not that FluxusXP compiles.
 - Checked for earlier versions only: most of the other modules.
 - Not checked in play: FastPlace, NoHurtcam, CameraNoClip, SmoothCam, NoJumpDelay on its own, pushing by blocks and water.
-- The TeaVM compile and the GitHub workflow work. Not checked at all: the game in a browser, multiplayer.
+- Not checked at all: multiplayer.

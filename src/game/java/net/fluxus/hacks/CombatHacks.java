@@ -25,6 +25,7 @@ import net.fluxus.util.Targeting;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.MultiPartEntityPart;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
@@ -33,6 +34,7 @@ import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemAxe;
 import net.minecraft.item.ItemStack;
@@ -61,7 +63,7 @@ public final class CombatHacks {
 
 	static void attack(Mod m, Entity target) {
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-		mc.playerController.attackEntity(mc.player, target);
+		mc.playerController.attackEntity(mc.player, Targeting.hitPart(target));
 		mc.player.swingArm(EnumHand.MAIN_HAND);
 	}
 
@@ -188,6 +190,7 @@ public final class CombatHacks {
 		}
 
 		private Vec3d aimPoint(Entity e) {
+			e = Targeting.hitPart(e);
 			double lead = predict.get();
 			double dx = (e.posX - e.lastTickPosX) * lead;
 			double dz = (e.posZ - e.lastTickPosZ) * lead;
@@ -292,7 +295,7 @@ public final class CombatHacks {
 			for (int i = 0; i < list.size(); ++i) {
 				float[] r = Targeting.rotationsTo(p, Targeting.center(list.get(i)));
 				p.connection.sendPacket(new CPacketPlayer.Rotation(r[0], r[1], p.onGround));
-				mc.playerController.attackEntity(p, list.get(i));
+				mc.playerController.attackEntity(p, Targeting.hitPart(list.get(i)));
 			}
 			// the client only reports a rotation that changed, so tell the server where we really look
 			p.connection.sendPacket(new CPacketPlayer.Rotation(p.rotationYaw, p.rotationPitch, p.onGround));
@@ -371,12 +374,18 @@ public final class CombatHacks {
 				return;
 			}
 			RayTraceResult hit = mc.objectMouseOver;
-			if (hit == null || hit.entityHit == null || !targets.accepts(hit.entityHit)
-					|| !targets.inRange(hit.entityHit)) {
+			if (hit == null || hit.entityHit == null) {
 				return;
 			}
-			FluxusClient.autoSword.select(hit.entityHit);
-			attack(this, hit.entityHit);
+			Entity e = hit.entityHit;
+			if (e instanceof MultiPartEntityPart && ((MultiPartEntityPart) e).entityDragonObj instanceof Entity) {
+				e = (Entity) ((MultiPartEntityPart) e).entityDragonObj;
+			}
+			if (!targets.accepts(e) || !targets.inRange(e)) {
+				return;
+			}
+			FluxusClient.autoSword.select(e);
+			attack(this, e);
 			speed.reset();
 		}
 	}
@@ -533,6 +542,9 @@ public final class CombatHacks {
 		private final BoolSetting switchBack = add(new BoolSetting("Switch back", true));
 		private final NumSetting release = add(new NumSetting("Release time", 10.0D, 1.0D, 200.0D, 1.0D));
 		private int oldSlot = -1;
+		private int mySlot = -1;
+		/** food, a potion or a bow you scrolled to during a fight; your choice until you pick another slot */
+		private int userSlot = -1;
 		private int timer;
 
 		public AutoSword() {
@@ -542,6 +554,12 @@ public final class CombatHacks {
 		@Override
 		public void onDisable() {
 			restore();
+		}
+
+		@Override
+		public void onNewPlayer() {
+			oldSlot = userSlot = -1;
+			timer = 0;
 		}
 
 		@Override
@@ -559,10 +577,20 @@ public final class CombatHacks {
 		}
 
 		public void select(Entity target) {
-			if (!isEnabled() || FluxusClient.autoEat.isEating() || FluxusClient.autoGapple.isEating()) {
+			if (!isEnabled() || FluxusClient.autoEat.isEating() || FluxusClient.autoGapple.isEating()
+					|| mc.player.isHandActive() && mc.player.getActiveHand() == EnumHand.MAIN_HAND) {
+				// switching now would cancel the meal or the bow shot
 				return;
 			}
 			int selected = mc.player.inventory.currentItem;
+			if (oldSlot >= 0 && selected != mySlot
+					&& mc.player.getHeldItemMainhand().getItemUseAction() != EnumAction.NONE) {
+				userSlot = selected;
+			}
+			if (selected == userSlot && !mc.player.getHeldItemMainhand().func_190926_b()) {
+				return;
+			}
+			userSlot = -1;
 			int best = -1;
 			double bestDps = 0.0D;
 			// start with the held slot so that a tie doesn't cause a switch
@@ -580,7 +608,7 @@ public final class CombatHacks {
 			if (oldSlot < 0) {
 				oldSlot = selected;
 			}
-			mc.player.inventory.currentItem = best;
+			mc.player.inventory.currentItem = mySlot = best;
 			timer = release.getI();
 		}
 
@@ -610,7 +638,8 @@ public final class CombatHacks {
 		}
 
 		private void restore() {
-			if (oldSlot >= 0 && switchBack.get() && mc.player != null) {
+			// not if you picked another slot yourself in the meantime
+			if (oldSlot >= 0 && switchBack.get() && mc.player != null && mc.player.inventory.currentItem == mySlot) {
 				mc.player.inventory.currentItem = oldSlot;
 			}
 			oldSlot = -1;
@@ -650,7 +679,8 @@ public final class CombatHacks {
 				for (int i = 0; i < 36; ++i) {
 					ItemStack s = mc.player.inventory.getStackInSlot(i);
 					if (s.getItem() instanceof ItemArmor
-							&& ((ItemArmor) s.getItem()).armorType.getIndex() == type && value(s) > bestValue) {
+							&& ((ItemArmor) s.getItem()).armorType.getIndex() == type && value(s) > bestValue
+							&& !EnchantmentHelper.func_190938_b(s)) {
 						best = i;
 						bestValue = value(s);
 					}
@@ -694,6 +724,11 @@ public final class CombatHacks {
 			putBack = -1;
 			had = false;
 			timer = 0;
+		}
+
+		@Override
+		public void onNewPlayer() {
+			onEnable();
 		}
 
 		@Override

@@ -72,6 +72,7 @@ public final class BlockHacks {
 		private final NumSetting repair = add(new NumSetting("Repair mode (uses left)", 0.0D, 0.0D, 100.0D, 1.0D));
 		private final BoolSetting switchBack = add(new BoolSetting("Switch back", false));
 		private int prev = -1;
+		private int mine = -1;
 
 		public AutoTool() {
 			super("AutoTool", "Switches to the fastest tool when you break a block", Category.PLAYER);
@@ -102,7 +103,7 @@ public final class BlockHacks {
 				if (prev < 0) {
 					prev = held;
 				}
-				mc.player.inventory.currentItem = slot;
+				mc.player.inventory.currentItem = mine = slot;
 			}
 		}
 
@@ -126,15 +127,27 @@ public final class BlockHacks {
 			if (prev < 0 || mc.playerController.getIsHittingBlock() || mc.gameSettings.keyBindAttack.isKeyDown()) {
 				return;
 			}
-			if (switchBack.get()) {
+			if (switchBack.get() && mc.player.inventory.currentItem == mine) {
 				mc.player.inventory.currentItem = prev;
 			}
+			prev = -1;
+		}
+
+		@Override
+		public void onDisable() {
+			prev = -1;
+		}
+
+		@Override
+		public void onNewPlayer() {
 			prev = -1;
 		}
 	}
 
 	public static final class AutoMine extends Mod {
 		private boolean holding;
+		/** the game ignores the attack key after a menu until it has been up for one tick */
+		private boolean freshKey;
 
 		public AutoMine() {
 			super("AutoMine", "Keeps mining whatever block you look at", Category.PLAYER);
@@ -143,13 +156,24 @@ public final class BlockHacks {
 
 		@Override
 		public void onEnable() {
+			freshKey = false;
 			FluxusClient.disable("Nuker");
 		}
 
 		@Override
 		public void onTick() {
+			if (mc.currentScreen != null || !mc.inGameHasFocus) {
+				release();
+				freshKey = false;
+				return;
+			}
+			if (!freshKey) {
+				KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), false);
+				freshKey = true;
+				return;
+			}
 			RayTraceResult hit = mc.objectMouseOver;
-			if (hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK && mc.currentScreen == null) {
+			if (hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK) {
 				KeyBinding.setKeyBindState(mc.gameSettings.keyBindAttack.getKeyCode(), true);
 				holding = true;
 			} else {

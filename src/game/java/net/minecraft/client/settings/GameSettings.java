@@ -116,7 +116,8 @@ public class GameSettings {
 	public boolean enableWeakAttacks;
 	public boolean showSubtitles;
 	public boolean autoJump = true;
-	public TutorialSteps field_193631_S = TutorialSteps.MOVEMENT;
+	/** no beginner popups, they cover the module list */
+	public TutorialSteps field_193631_S = TutorialSteps.NONE;
 	public KeyBinding keyBindForward = new KeyBinding("key.forward", 17, "key.categories.movement");
 	public KeyBinding keyBindLeft = new KeyBinding("key.left", 30, "key.categories.movement");
 	public KeyBinding keyBindBack = new KeyBinding("key.back", 31, "key.categories.movement");

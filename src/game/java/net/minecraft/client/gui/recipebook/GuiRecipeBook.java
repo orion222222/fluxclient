@@ -57,6 +57,11 @@ public class GuiRecipeBook extends Gui implements IRecipeUpdateListener {
 	private RecipeItemHelper field_193965_u = new RecipeItemHelper();
 	private int field_193966_v;
 
+	/** the search box takes the letters, they are not movement keys then */
+	public boolean isTyping() {
+		return this.field_193962_q != null && this.func_191878_b() && this.field_193962_q.isFocused();
+	}
+
 	public void func_194303_a(int p_194303_1_, int p_194303_2_, Minecraft p_194303_3_, boolean p_194303_4_,
 			InventoryCrafting p_194303_5_) {
 		this.field_191888_F = p_194303_3_;

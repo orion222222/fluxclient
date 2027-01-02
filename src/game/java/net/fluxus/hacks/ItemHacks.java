@@ -21,6 +21,7 @@ import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.client.gui.inventory.GuiShulkerBox;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.init.Items;
@@ -81,7 +82,9 @@ public final class ItemHacks {
 			float best = -1.0F;
 			for (int i = 0; i < 9; ++i) {
 				ItemStack s = mc.player.inventory.getStackInSlot(i);
-				if (!(s.getItem() instanceof ItemFood) || !risky.get() && harmful(s)) {
+				// golden apples are left for AutoGapple
+				if (!(s.getItem() instanceof ItemFood) || s.getItem() == Items.GOLDEN_APPLE
+						|| !risky.get() && harmful(s)) {
 					continue;
 				}
 				ItemFood f = (ItemFood) s.getItem();
@@ -150,6 +153,8 @@ public final class ItemHacks {
 	public static final class AutoSteal extends Mod {
 		private final NumSetting delay = add(new NumSetting("Delay (ticks)", 2.0D, 0.0D, 10.0D, 1.0D));
 		private final BoolSetting reverse = add(new BoolSetting("Reverse order", false));
+		private final BoolSetting realOnly = add(new BoolSetting("Skip server menus", true)
+				.describe("Leaves windows with their own title alone: server selectors, shops and renamed chests."));
 		private int timer;
 
 		public AutoSteal() {
@@ -166,6 +171,9 @@ public final class ItemHacks {
 				--timer;
 				return;
 			}
+			if (realOnly.get() && mc.currentScreen instanceof GuiChest && !plain(((GuiChest) mc.currentScreen).title())) {
+				return;
+			}
 			Container c = mc.player.openContainer;
 			int size = c.inventorySlots.size() - 36;
 			for (int i = 0; i < size; ++i) {
@@ -176,6 +184,18 @@ public final class ItemHacks {
 					return;
 				}
 			}
+		}
+
+		private static final String[] TITLES = { "container.chest", "container.chestDouble", "container.enderchest",
+				"container.minecart", "entity.MinecartChest.name" };
+
+		private static boolean plain(String title) {
+			for (int i = 0; i < TITLES.length; ++i) {
+				if (title.equals(I18n.format(TITLES[i]))) {
+					return true;
+				}
+			}
+			return title.equals("Chest") || title.equals("Large Chest") || title.equals("Ender Chest");
 		}
 
 		private boolean fits(ItemStack s) {
@@ -212,6 +232,11 @@ public final class ItemHacks {
 			bite = false;
 		}
 
+		@Override
+		public void onNewPlayer() {
+			onEnable();
+		}
+
 		/** a splash sound next to our bobber means something is biting */
 		public void onSplash(double x, double z) {
 			if (isEnabled() && fishing()
@@ -245,7 +270,8 @@ public final class ItemHacks {
 				reel = 20 * patience.getI();
 				bite = false;
 				use();
-				cast = retry.getI();
+				// the bobber needs a moment to come back from the server
+				cast = Math.max(10, retry.getI());
 				return;
 			}
 			if (bite || mc.player.fishEntity.caughtEntity != null) {
@@ -382,6 +408,11 @@ public final class ItemHacks {
 		}
 
 		@Override
+		public void onNewPlayer() {
+			onEnable();
+		}
+
+		@Override
 		public void onDisable() {
 			MovementHacks.releaseKey(mc.gameSettings.keyBindForward);
 			MovementHacks.releaseKey(mc.gameSettings.keyBindJump);
@@ -392,6 +423,13 @@ public final class ItemHacks {
 			if (mc.player.getHealth() <= 0.0F) {
 				setEnabled(false);
 				return;
+			}
+			double ox = startX - mc.player.posX;
+			double oz = startZ - mc.player.posZ;
+			double far = 2.0D * range.get() + 8.0D;
+			if (ox * ox + oz * oz > far * far) {
+				// teleported: stay around the new place instead of walking back
+				onEnable();
 			}
 			if (--timer <= 0) {
 				int r = range.getI();

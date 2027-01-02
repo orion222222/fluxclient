@@ -19,6 +19,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.passive.AbstractHorse;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -66,14 +68,15 @@ public final class Targeting {
 		if (e instanceof IMob) {
 			return hostile.get();
 		}
-		if (e instanceof EntityTameable && ((EntityTameable) e).isTamed()) {
+		if (e instanceof EntityTameable && ((EntityTameable) e).isTamed()
+				|| e instanceof AbstractHorse && ((AbstractHorse) e).isTame()) {
 			return pets.get();
 		}
 		return passive.get();
 	}
 
 	public boolean inRange(Entity e) {
-		return distanceToHitboxSq(mc.player, e) <= range.get() * range.get();
+		return distanceToHitboxSq(mc.player, hitPart(e)) <= range.get() * range.get();
 	}
 
 	/** every valid target */
@@ -119,7 +122,7 @@ public final class Targeting {
 	}
 
 	public static boolean isAttackable(EntityPlayerSP me, Entity e) {
-		return e instanceof EntityLivingBase && e != me && !e.isDead && ((EntityLivingBase) e).getHealth() > 0.0F
+		return e instanceof EntityLivingBase && e != me && e != me.getRidingEntity() && !e.isDead && ((EntityLivingBase) e).getHealth() > 0.0F
 				&& !(e instanceof EntityArmorStand) && !(e instanceof FreecamEntity)
 				&& !(e instanceof EntityPlayer && ((EntityPlayer) e).isSpectator());
 	}
@@ -141,6 +144,25 @@ public final class Targeting {
 		return out;
 	}
 
+	/** The ender dragon only takes damage through its parts: the closest one, the head if it is about as close. */
+	public static Entity hitPart(Entity e) {
+		Entity[] parts = e instanceof EntityDragon ? e.getParts() : null;
+		if (parts == null) {
+			return e;
+		}
+		EntityPlayerSP me = Minecraft.getMinecraft().player;
+		Entity best = e;
+		double bestDist = Double.MAX_VALUE;
+		for (int i = 0; i < parts.length; ++i) {
+			double d = distanceToHitboxSq(me, parts[i]) - (parts[i] == ((EntityDragon) e).dragonPartHead ? 1.0D : 0.0D);
+			if (d < bestDist) {
+				bestDist = d;
+				best = parts[i];
+			}
+		}
+		return best;
+	}
+
 	public static double distanceToHitboxSq(EntityPlayerSP me, Entity e) {
 		AxisAlignedBB bb = e.getEntityBoundingBox();
 		double ex = me.posX;
@@ -153,6 +175,7 @@ public final class Targeting {
 	}
 
 	public static Vec3d center(Entity e) {
+		e = hitPart(e);
 		return new Vec3d(e.posX, e.posY + (double) e.height * 0.5D, e.posZ);
 	}
 
