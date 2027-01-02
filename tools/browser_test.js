@@ -17,7 +17,12 @@ const notes = [];
 const problems = [];
 const lines = [];
 const t0 = Date.now();
-const note = (s) => { const l = '[' + ((Date.now() - t0) / 1000).toFixed(0) + 's] ' + s; notes.push(l); console.log(l); };
+const note = (s) => { const l = '[' + ((Date.now() - t0) / 1000).toFixed(0) + 's] ' + s; notes.push(l); console.log(l); save(); };
+// written along the way, so a run that is cut off still tells how far it got
+const save = (end) => {
+  fs.writeFileSync(path.join(out, 'console.txt'), lines.join('\n'));
+  fs.writeFileSync(path.join(out, 'result.txt'), notes.join('\n') + '\n\n' + (problems.length ? problems.length + ' problem(s)' : 'no problems') + (end ? '' : ' so far') + '\n');
+};
 const problem = (s) => { problems.push(s); note('PROBLEM ' + s); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
 
@@ -57,10 +62,10 @@ function moduleNames() {
           crashReportShow: (r) => console.error('CRASH REPORT ' + r),
           localStorageLoaded: (key) => {
             const c = sessionStorage.getItem('__cfg');
-            return key === 'fluxusxp_config_v1' && c ? c : null;
+            return /fluxusxp_config_v1$/.test(key) && c ? c : null;
           },
           localStorageSaved: (key, b64) => {
-            if (key === 'fluxusxp_config_v1') window.__saved = atob(b64);
+            if (/fluxusxp_config_v1$/.test(key)) window.__saved = atob(b64);
           },
         };
         opts = v;
@@ -130,9 +135,8 @@ function moduleNames() {
   if (requests.length) problem('the page asked for outside files: ' + [...new Set(requests)].join(' '));
   await browser.close();
 })().catch((e) => problem('test stopped: ' + (e.stack || e))).finally(() => {
-  fs.writeFileSync(path.join(out, 'console.txt'), lines.join('\n'));
-  fs.writeFileSync(path.join(out, 'result.txt'), notes.join('\n') + '\n\n' + (problems.length ? problems.length + ' problem(s)' : 'all good') + '\n');
-  console.log(problems.length ? problems.length + ' problem(s)' : 'all good');
+  save(true);
+  console.log(problems.length ? problems.length + ' problem(s)' : 'no problems');
   process.exit(problems.length ? 1 : 0);
 });
 
@@ -241,6 +245,8 @@ async function run(t) {
   await say('.panic');
   on = await enabled();
   if ([...on].some((n) => !['Teams', 'HUD', 'Skybox', 'Cape'].includes(n))) problem('.panic left on: ' + [...on].join(', '));
+
+  if (off.length > 40) { problem('most modules are off, the prepared settings were not read'); return; }
 
   note('--- one by one, those that switch each other off or only last for the session');
   for (const n of off.filter((x) => !['Teams', 'HUD', 'Skybox', 'Cape'].includes(x))) {

@@ -48,7 +48,7 @@ public final class Hud {
 			drawModuleList(fr, width, height);
 		}
 		if (hud.coords.get() && !gui) {
-			drawCoords(fr, mc, height);
+			drawCoords(fr, mc, width, height);
 		}
 	}
 
@@ -183,22 +183,38 @@ public final class Hud {
 		return w;
 	}
 
-	private static void drawCoords(FontRenderer fr, Minecraft mc, int height) {
-		String label = "XYZ";
-		String pos = fmt(mc.player.posX) + "  " + fmt(mc.player.posY) + "  " + fmt(mc.player.posZ);
+	private static void drawCoords(FontRenderer fr, Minecraft mc, int width, int height) {
 		int idx = (int) Math.floor((double) mc.player.rotationYaw / 90.0D + 0.5D) & 3;
 		String face = FACING[idx];
-		int labelW = fr.getStringWidth(label);
-		int posW = fr.getStringWidth(pos);
-		int w = labelW + 6 + posW + 6 + fr.getStringWidth(face) + 10;
-		int x = 4;
+		String label = "XYZ";
+		String pos = fmt(mc.player.posX) + "  " + fmt(mc.player.posY) + "  " + fmt(mc.player.posZ);
 		// the chat input covers the bottom line while it is open
 		int y = height - (mc.currentScreen instanceof GuiChat ? 30 : 16);
+		// in a small window the hotbar starts right next to it
+		int hotbar = width / 2 - 91 - 3;
+		if (4 + coordsWidth(fr, label, pos, face) > hotbar) {
+			label = "";
+			pos = (long) Math.floor(mc.player.posX) + "  " + (long) Math.floor(mc.player.posY) + "  "
+					+ (long) Math.floor(mc.player.posZ);
+		}
+		if (!mc.player.getHeldItemOffhand().func_190926_b() && y > height - 30
+				&& 4 + coordsWidth(fr, label, pos, face) > hotbar - 29) {
+			y = height - 38; // above the offhand slot
+		}
+		int labelW = label.isEmpty() ? 0 : fr.getStringWidth(label) + 6;
+		int posW = fr.getStringWidth(pos);
+		int w = coordsWidth(fr, label, pos, face);
+		int x = 4;
 		Gui.drawRect(x, y, x + w, y + 12, Theme.HUD_BG);
 		Gui.drawRect(x, y, x + 2, y + 12, Theme.ACCENT);
 		fr.drawStringWithShadow(label, (float) (x + 7), (float) (y + 2), Theme.TEXT_DIM);
-		fr.drawStringWithShadow(pos, (float) (x + 7 + labelW + 6), (float) (y + 2), Theme.TEXT);
-		fr.drawStringWithShadow(face, (float) (x + 7 + labelW + 6 + posW + 6), (float) (y + 2), Theme.ACCENT);
+		fr.drawStringWithShadow(pos, (float) (x + 7 + labelW), (float) (y + 2), Theme.TEXT);
+		fr.drawStringWithShadow(face, (float) (x + 7 + labelW + posW + 6), (float) (y + 2), Theme.ACCENT);
+	}
+
+	private static int coordsWidth(FontRenderer fr, String label, String pos, String face) {
+		return (label.isEmpty() ? 0 : fr.getStringWidth(label) + 6) + fr.getStringWidth(pos) + 6
+				+ fr.getStringWidth(face) + 10;
 	}
 
 	private static String fmt(double v) {
