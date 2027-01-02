@@ -652,6 +652,11 @@ public final class FluxusClient {
 		return freecam != null && freecam.active();
 	}
 
+	/** draw your own body in first person: Freecam looks at it from outside */
+	public static boolean showOwnBody() {
+		return freecam != null && freecam.showsBody();
+	}
+
 	/** whose hotbar and health the overlay shows: still the player while Freecam moves the camera */
 	public static Entity hudEntity() {
 		Minecraft mc = Minecraft.getMinecraft();

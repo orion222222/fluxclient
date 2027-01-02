@@ -380,6 +380,11 @@ public final class RenderHacks {
 			return cam != null;
 		}
 
+		/** false while the camera is still inside your own head */
+		public boolean showsBody() {
+			return cam != null && mc.player != null && cam.getDistanceSqToEntity(mc.player) > 1.5D;
+		}
+
 		public float bodyYaw() {
 			return yaw;
 		}

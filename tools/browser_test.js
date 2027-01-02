@@ -11,7 +11,7 @@ const html = path.resolve(process.argv[2]);
 const out = path.resolve(process.argv[3] || 'browser-test');
 fs.mkdirSync(out, { recursive: true });
 const SLOW = Number(process.env.SLOW || 1);
-const W = 1280, H = 720;
+const [W, H] = (process.env.SIZE || '1280x720').split('x').map(Number);
 
 const notes = [];
 const problems = [];
@@ -101,7 +101,7 @@ function moduleNames() {
   // what the picture looks like: how many pixels are not black, and how many are really coloured
   const small = [];
   const shot = async (name) => {
-    const png = await page.screenshot({ path: path.join(out, name + '.png') });
+    const png = await page.screenshot({ path: path.join(out, name + '.png'), timeout: 90000 });
     const s = await page.evaluate(async (b64) => {
       const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
       const c = document.createElement('canvas'); c.width = 320; c.height = 180;

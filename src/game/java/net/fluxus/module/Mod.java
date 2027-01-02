@@ -230,6 +230,10 @@ public abstract class Mod {
 	}
 
 	private void fail(Throwable t) {
+		// the game wraps drawing errors in a crash report, the reason is inside
+		for (int i = 0; i < 8 && t.getCause() != null && t.getCause() != t; ++i) {
+			t = t.getCause();
+		}
 		System.err.println("[FluxusXP] " + name + " hit an error and was disabled: " + t);
 		net.fluxus.FluxusClient.log(name + " FAILED: " + t);
 		boolean was = enabled;
