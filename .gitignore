@@ -2,3 +2,5 @@ workspace/
 cache/
 *.html
 browser-test/
+desktop-test/
+chunks.txt

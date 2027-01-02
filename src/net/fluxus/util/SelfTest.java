@@ -119,6 +119,10 @@ public final class SelfTest {
 			lastScreen = name;
 			say("screen " + name);
 		}
+		// on the desktop nobody types .selftest
+		if (!running && steps.isEmpty() && s == null && Boolean.getBoolean("fluxus.autotest") && ++ticks > 100) {
+			start();
+		}
 		if (!running) {
 			return;
 		}

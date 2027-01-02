@@ -348,3 +348,9 @@ edit(MC + "client/renderer/entity/LivingEntityRenderer.java",
 edit(MC + "client/gui/components/DebugScreenOverlay.java",
      ("	private void extractCompactPerformance(final GuiGraphicsExtractor graphics) {\n",
       f"	private void extractCompactPerformance(final GuiGraphicsExtractor graphics) {{\n		if ({F}on(\"HUD\")) {{\n			return;\n		}}\n\n"))
+
+# the desktop test, see tools/desktop_test.sh: a system property takes the place of window.__eaglerAutoTest
+edit("platform/src/main/java/net/lax1dude/eaglercraft/v1_8/internal/PlatformBootSignal.java",
+     ("	public static boolean autoTestSp() {\n		return false;", "	public static boolean autoTestSp() {\n		return Boolean.getBoolean(\"fluxus.autotest\");"))
+edit("target_lwjgl_desktop/build.gradle.kts",
+     ('"-Xmx4G", "-Xms1G", "-Deagler.hosted=true",', '"-Xmx4G", "-Xms1G", "-Deagler.hosted=true", "-Dfluxus.autotest=true",'))

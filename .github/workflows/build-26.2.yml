@@ -40,6 +40,49 @@ jobs:
           head -c 3800 errors.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g' | sed 's/^/::error title=Compile::/'
           cat errors.txt >> "$GITHUB_STEP_SUMMARY"
 
+  # the client as a Java program on a virtual screen, testing every module by itself
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: inputs-${{ hashFiles('build/versions.sh') }}
+      - run: build/prepare.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 imagemagick > /dev/null
+      - name: Let the client test itself
+        shell: bash
+        run: tools/desktop_test.sh
+      - name: Show the test result
+        if: always()
+        shell: bash
+        run: |
+          [ -f desktop-test/result.txt ] || exit 0
+          cat desktop-test/result.txt >> "$GITHUB_STEP_SUMMARY"
+          fold -w 3600 <(sed 's/%/%25/g' desktop-test/result.txt | sed ':a;N;$!ba;s/\n/%0A/g') | head -4 | sed 's/^/::notice title=Desktop test::/'
+      - name: Pictures as text
+        if: always()
+        shell: bash
+        run: |
+          [ -f desktop-test/small.txt ] || exit 0
+          n=0; tr '\n' '|' < desktop-test/small.txt | fold -w 3900 > chunks.txt
+          while IFS= read -r l || [ -n "$l" ]; do n=$((n+1)); if [ $n -le 9 ]; then k=warning; elif [ $n -le 18 ]; then k=error; else break; fi; echo "::$k title=pic$(printf %02d $n)::$l"; done < chunks.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-test
+          path: desktop-test
+          if-no-files-found: ignore
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 150

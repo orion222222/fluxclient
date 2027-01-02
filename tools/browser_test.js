@@ -48,12 +48,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   });
   // what the client itself reports, see src/net/fluxus/util/SelfTest.java
-  let screen = '', finished = false, pictures = [], lastLine = Date.now();
+  let screen = '', finished = false, pictures = [], passed = [], lastLine = Date.now();
   const report = (l) => {
     lastLine = Date.now();
     if (l.startsWith('screen ')) { screen = l.slice(7); return; }
     if (l.startsWith('picture ')) { pictures.push(l.slice(8)); return; }
-    if (l.startsWith('done ')) finished = true;
+    if (l.startsWith('pass ')) { passed.push(l.slice(5)); return; }
+    if (l.startsWith('done ')) { finished = true; note('passed: ' + passed.join(', ').replace(/run /g, '')); }
     if (/^(FAIL|ERROR) /.test(l)) problem(l.slice(0, 400)); else note(l);
   };
   const shot = async (name) => {
