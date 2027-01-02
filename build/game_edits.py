@@ -307,3 +307,36 @@ edit(MC + "client/multiplayer/MultiPlayerGameMode.java",
      ("   public boolean continueDestroyBlock(final BlockPos pos, final Direction direction) {\n",
       f"   public boolean continueDestroyBlock(final BlockPos pos, final Direction direction) {{\n      {F}onMine(pos);\n"),
      ("         if (this.destroyProgress >= 1.0F) {", f"         if (this.destroyProgress >= {F}breakAt()) {{"))
+
+# ------------------------------------------------------------------ things that are only left out
+edit(MC + "client/renderer/GameRenderer.java",
+     ("   private void bobHurt(final CameraRenderState cameraState, final PoseStack poseStack) {\n      if (cameraState",
+      f"   private void bobHurt(final CameraRenderState cameraState, final PoseStack poseStack) {{\n      if (!{F}on(\"NoHurtcam\") && cameraState"))
+edit(MC + "client/renderer/ScreenEffectRenderer.java",
+     ("            if (this.minecraft.player.isOnFire()) {", f"            if (this.minecraft.player.isOnFire() && !{F}on(\"NoFireOverlay\")) {{"))
+edit(MC + "client/renderer/WeatherEffectRenderer.java",
+     ("      renderState.intensity = level.getRainLevel(partialTicks);\n      if (!",
+      f"      renderState.intensity = {F}on(\"NoWeather\") ? 0.0F : level.getRainLevel(partialTicks);\n      if (!"))
+edit(MC + "client/renderer/fog/environment/MobEffectFogEnvironment.java",
+     ("      return entity instanceof LivingEntity livingEntity && livingEntity.hasEffect",
+      f"      return !{F}on(\"AntiBlind\") && entity instanceof LivingEntity livingEntity && livingEntity.hasEffect"))
+edit(MC + "client/Camera.java",
+     ("doesMobEffectBlockSky = livingEntity.hasEffect(MobEffects.BLINDNESS) || livingEntity.hasEffect(MobEffects.DARKNESS);",
+      f"doesMobEffectBlockSky = !{F}on(\"AntiBlind\")\n            && (livingEntity.hasEffect(MobEffects.BLINDNESS) || livingEntity.hasEffect(MobEffects.DARKNESS));"),
+     ("   private float getMaxZoom(float cameraDist) {\n",
+      f"   private float getMaxZoom(float cameraDist) {{\n      if ({F}on(\"CameraNoClip\")) {{\n         return cameraDist;\n      }}\n\n"))
+edit(MC + "client/gui/Hud.java",
+     ("equippable.slot() == slot && equippable.cameraOverlay().isPresent()) {",
+      f"equippable.slot() == slot && equippable.cameraOverlay().isPresent()\n                  && !{F}on(\"NoPumpkin\")) {{"))
+edit(MC + "client/renderer/fog/FogRenderer.java",
+     ("      fog.renderDistanceEnd = renderDistanceInBlocks;\n",
+      "      fog.renderDistanceEnd = renderDistanceInBlocks;\n"
+      f"      if (fogType == FogType.ATMOSPHERIC && {F}on(\"NoFog\")) {{\n"
+      "         fog.environmentalStart = fog.renderDistanceStart = 100000.0F;\n"
+      "         fog.environmentalEnd = fog.renderDistanceEnd = 200000.0F;\n      }\n"))
+edit(MC + "client/renderer/entity/LivingEntityRenderer.java",
+     ("      state.xRot = entity.getXRot(partialTicks);\n",
+      "      state.xRot = entity.getXRot(partialTicks);\n"
+      f"      if ({F}showsServerView(entity)) {{\n"
+      f"         state.yRot = Mth.wrapDegrees({F}serverYaw() - state.bodyRot);\n"
+      f"         state.xRot = {F}serverPitch();\n      }}\n\n"))

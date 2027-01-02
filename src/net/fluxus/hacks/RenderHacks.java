@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -24,7 +25,9 @@ import net.fluxus.util.Draw;
 import net.fluxus.util.Holes;
 import net.fluxus.util.MoveUtil;
 import net.fluxus.util.Targeting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
@@ -730,6 +733,13 @@ public final class RenderHacks {
 		FakeBody(ClientLevel level, GameProfile profile) {
 			super(level, profile);
 		}
+
+		/** it wears your skin although it isn't in the tab list */
+		@Override
+		protected PlayerInfo getPlayerInfo() {
+			Minecraft mc = Minecraft.getInstance();
+			return mc.player == null || mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+		}
 	}
 
 	/** A copy of you that only exists on this client, to try combat modules and ESP on. */
@@ -746,6 +756,8 @@ public final class RenderHacks {
 		public void onEnable() {
 			fake = new FakeBody(mc.level, mc.player.getGameProfile());
 			fake.setId(ID);
+			// the level takes every id and every UUID only once
+			fake.setUUID(UUID.randomUUID());
 			fake.snapTo(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot());
 			fake.yHeadRot = fake.yHeadRotO = mc.player.yHeadRot;
 			fake.yBodyRot = fake.yBodyRotO = mc.player.yBodyRot;
@@ -846,6 +858,36 @@ public final class RenderHacks {
 		public PlayerSkin dress(AbstractClientPlayer p, PlayerSkin skin) {
 			boolean mine = p == mc.player || p instanceof FakeBody || friends.get() && FluxusClient.isFriend(p);
 			return mine ? new PlayerSkin(skin.body(), TEXTURE, skin.elytra(), skin.model(), skin.secure()) : skin;
+		}
+	}
+
+	/** nothing but on and off, the game asks for it by name */
+	public static final class Switch extends Mod {
+		public Switch(String name, String description) {
+			super(name, description, Category.RENDER);
+		}
+	}
+
+	/** read by LivingEntityRenderer */
+	public static final class VisualRotations extends Mod {
+		public VisualRotations() {
+			super("VisualRotations", "Third person shows where the server sees you looking", Category.RENDER);
+		}
+	}
+
+	public static final class SmoothCam extends Mod {
+		public SmoothCam() {
+			super("SmoothCam", "Cinematic camera without holding a key", Category.RENDER);
+		}
+
+		@Override
+		public void onTick() {
+			mc.options.smoothCamera = true;
+		}
+
+		@Override
+		public void onDisable() {
+			mc.options.smoothCamera = false;
 		}
 	}
 

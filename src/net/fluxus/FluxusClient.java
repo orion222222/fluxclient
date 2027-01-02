@@ -2,7 +2,9 @@ package net.fluxus;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -190,6 +192,15 @@ public final class FluxusClient {
 		register(freecam = new RenderHacks.Freecam());
 		register(new RenderHacks.FakePlayer());
 		register(viewModel = new RenderHacks.ViewModel());
+		register(new RenderHacks.VisualRotations());
+		register(new RenderHacks.SmoothCam());
+		register(new RenderHacks.Switch("NoFog", "Removes distance fog"));
+		register(new RenderHacks.Switch("NoWeather", "Hides rain and snow"));
+		register(new RenderHacks.Switch("NoHurtcam", "Stops the camera shake when you get hurt"));
+		register(new RenderHacks.Switch("NoFireOverlay", "Hides the flames when you are burning"));
+		register(new RenderHacks.Switch("NoPumpkin", "Hides the overlay of a worn pumpkin"));
+		register(new RenderHacks.Switch("AntiBlind", "Ignores blindness and darkness"));
+		register(new RenderHacks.Switch("CameraNoClip", "Third person camera passes through walls"));
 		register(skybox = new RenderHacks.Skybox());
 		register(cape = new RenderHacks.Cape());
 		register(hud = new RenderHacks.HudMod());
@@ -220,6 +231,7 @@ public final class FluxusClient {
 
 	private static void register(Mod m) {
 		modules.add(m);
+		BY_NAME.put(m.name, m);
 	}
 
 	public static Mod getModule(String name) {
@@ -580,6 +592,26 @@ public final class FluxusClient {
 			}
 		}
 		Hud.render(pen, width, height);
+	}
+
+	private static final Map<String, Mod> BY_NAME = new HashMap<String, Mod>();
+
+	/** is the module with exactly this name on */
+	public static boolean on(String name) {
+		return on(BY_NAME.get(name));
+	}
+
+	/** third person shows the turn that only the server sees */
+	public static boolean showsServerView(Entity e) {
+		return wasAiming && e == Minecraft.getInstance().player && on("VisualRotations");
+	}
+
+	public static float serverYaw() {
+		return curYaw;
+	}
+
+	public static float serverPitch() {
+		return curPitch;
 	}
 
 	private static boolean on(Mod m) {

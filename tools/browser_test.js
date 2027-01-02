@@ -88,7 +88,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const enabled = async () => new Set([...(await config()).matchAll(/^(.+)\.enabled=1$/gm)].map((m) => m[1]));
   const modules = [];
   const src = path.join(__dirname, '..', 'src', 'net', 'fluxus', 'hacks');
-  for (const f of fs.readdirSync(src)) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/super\("(\w+)", "/g)) modules.push(m[1]);
+  for (const f of fs.readdirSync(src)) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/(?:super|Switch)\("(\w+)", "/g)) modules.push(m[1]);
+  for (const m of fs.readFileSync(path.join(src, '..', 'FluxusClient.java'), 'utf8').matchAll(/Switch\("(\w+)", "/g)) modules.push(m[1]);
   note(modules.length + ' modules in the source');
 
   let ready = false;
