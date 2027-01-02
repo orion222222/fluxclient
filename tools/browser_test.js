@@ -1,4 +1,4 @@
-// Opens the finished 26.2 page in Chrome and records how far it gets.
+// Plays the finished 26.2 page in Chrome: creates a world, opens the menu and the HUD editor, runs every module.
 // Usage: node tools/browser_test.js page.html [picture folder]   (needs playwright-core, CHROME=path)
 const path = require('path');
 const fs = require('fs');
@@ -26,6 +26,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       '--autoplay-policy=no-user-gesture-required', '--js-flags=--max-old-space-size=8192'],
   });
   const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+  // the game's own test switch: it creates a world by itself instead of waiting for clicks
+  await ctx.addInitScript(() => { window.__eaglerAutoTest = 'sp'; });
   const page = await ctx.newPage();
   page.setDefaultTimeout(120000);
   const requests = [], seen = {};
@@ -36,6 +38,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   page.on('console', (m) => {
     const t = m.text();
     lines.push(m.type() + ' ' + t);
+    if (/\[FluxusXP\]/.test(t)) { problem(t.slice(0, 500)); return; }
     if (m.type() === 'error') {
       const id = t.replace(/\d+/g, '#').slice(0, 120);
       seen[id] = (seen[id] || 0) + 1;
@@ -67,13 +70,73 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (j.state === 'running' || j.state === 'fatal') break;
     await wait(1000);
   }
-  await wait(15000);
+  await wait(5000);
   await shot('01-start');
-  await wait(20000);
-  await shot('02-later');
+  if ((await journal()).state !== 'running') { problem('the game did not reach its running state'); return browser.close(); }
+
+  const key = async (k, ms) => { await page.keyboard.down(k); await wait(ms || 150); await page.keyboard.up(k); await wait(400); };
+  const say = async (text) => {
+    await key('t'); await wait(700);
+    await page.keyboard.type(text, { delay: 30 }); await wait(300);
+    await key('Enter'); await wait(700);
+  };
+  // FluxusXP writes its settings on every change, that shows which modules are on
+  const config = () => page.evaluate(() => {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/fluxusxp26_config$/.test(k)) { const v = localStorage.getItem(k); try { return atob(v); } catch (e) { return v; } } }
+    return '';
+  }).catch((e) => 'unreadable ' + e);
+  const enabled = async () => new Set([...(await config()).matchAll(/^(.+)\.enabled=1$/gm)].map((m) => m[1]));
+  const modules = [];
+  const src = path.join(__dirname, '..', 'src', 'net', 'fluxus', 'hacks');
+  for (const f of fs.readdirSync(src)) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/super\("(\w+)", "/g)) modules.push(m[1]);
+  note(modules.length + ' modules in the source');
+
+  let ready = false;
+  for (let i = 0; i < 24 && !ready; i++) {
+    await wait(10000);
+    if (i % 6 === 0) await shot('02-wait-' + i);
+    // in a world this opens the chat and the command answers by writing the settings
+    await say('.toggle fullbright');
+    ready = (await config()).includes('Fullbright.enabled=');
+  }
+  if (!ready) { problem('no world, or commands do not work'); await shot('03-no-world'); return browser.close(); }
+  note('the world runs and commands work');
+  if (!(await enabled()).has('Fullbright')) await say('.toggle fullbright');
+  await wait(3000);
+  const w = await shot('03-world');
+  if (w.lit < 10) problem('the world is almost black');
+
+  await key('ShiftRight'); await wait(2500);
+  await shot('04-menu');
+  await key('ShiftRight'); await wait(1500);
+  await say('.hud'); await wait(2500);
+  await shot('05-hud-editor');
+  await key('Escape'); await wait(1500);
+  await say('.help'); await wait(1000);
+  await shot('06-commands');
+
+  for (const n of modules.filter((x) => !['Panic', 'Fullbright', 'HUD'].includes(x))) {
+    const before = problems.length;
+    await say('.toggle ' + n);
+    await key('w', 700); await key('Space', 300); await wait(500);
+    if (['Flight', 'Killaura', 'ESP', 'XRay', 'Freecam'].includes(n)) await shot('m-' + n);
+    await say('.toggle ' + n);
+    if (problems.length > before) note('  ^ while testing ' + n);
+    const j = await journal();
+    if (j.state !== 'running') { problem('the game stopped while testing ' + n + ': ' + JSON.stringify(j).slice(0, 600)); break; }
+  }
+  note('every module was switched on and off');
+  for (const n of modules) if (n !== 'Panic') await say('.toggle ' + n);
+  await key('w', 1500); await wait(8000);
+  const on = await enabled();
+  note('together: ' + on.size + ' on, not on: ' + modules.filter((n) => !on.has(n)).join(', '));
+  await shot('07-together');
+  await say('.panic'); await wait(2000);
+  note('after .panic: ' + [...(await enabled())].join(', '));
+  await shot('08-end');
   const j = await journal();
-  note('end: ' + JSON.stringify(j));
-  if (j.state !== 'running') problem('the game did not reach its running state');
+  note('end: ' + JSON.stringify(j).slice(0, 400));
+  if (j.state !== 'running') problem('the game stopped');
   if (requests.length) note('outside requests: ' + [...new Set(requests)].join(' ').slice(0, 500));
   await browser.close();
 })().catch((e) => problem('test stopped: ' + (e.stack || e))).finally(() => { save(true); process.exit(problems.length ? 1 : 0); });

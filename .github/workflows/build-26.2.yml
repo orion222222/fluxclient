@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   # a few minutes: does the Java compile at all
   check:
@@ -100,7 +96,7 @@ jobs:
   play:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -108,7 +104,7 @@ jobs:
           name: FluxusXP-26.2
       - name: Play the page in Chrome
         shell: bash
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && npm --prefix "$RUNNER_TEMP/pw" install --silent playwright-core@1.49.1
           CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
