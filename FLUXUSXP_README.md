@@ -139,8 +139,9 @@ FluxusXP is not made or endorsed by the Wurst team.
   HoleFiller, HoleSnap, HoleESP, AutoGapple, AutoXP, Replenish, AutoSteal on a shulker box, ElytraFly, Strafe, AirJump,
   FastFall, AntiPush, Chams, Tracers, BlockHighlight, ViewModel, VisualRotations, PlayerESP and HealthTags on a
   FakePlayer, Criticals while sprinting, Rotations with Killaura, and every module switched on at the same time.
-- Checked for version 2.5: every function of the HUD editor, the layout after a restart, the wall range of Killaura and
-  CrystalAura, neutral mobs. Not checked: Prefer in AutoArmor and Finish below in CrystalAura.
+- Checked for version 2.5: moving, snapping, resizing, switching and resetting in the HUD editor, the layout after a restart, the wall range of Killaura and
+  CrystalAura, neutral mobs. Not checked: placing with Shift, the + and - keys,
+  Prefer in AutoArmor and Finish below in CrystalAura.
 - Checked for version 2.4: the auras against the ender dragon, AutoMine after the menu, AutoSword while eating,
   AutoSteal on server menus, armor color teams, dying, changing dimension and rejoining with modules on.
 - The GitHub build also plays the finished page in Chrome (`tools/browser_test.js`): title screen, new world, every
