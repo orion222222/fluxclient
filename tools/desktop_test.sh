@@ -9,14 +9,22 @@ export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
 Xvfb :99 -screen 0 1280x720x24 > /dev/null 2>&1 &
 sleep 2
 : > "$log"; : > "$out/small.txt"
-(cd workspace && timeout 1500 ./gradlew :target_lwjgl_desktop:eaglercraftDebugRuntime --console=plain --no-daemon) > "$log" 2>&1 &
-game=$!
+run() {
+  (cd workspace && timeout 1500 ./gradlew :target_lwjgl_desktop:eaglercraftDebugRuntime --console=plain --no-daemon) > "$log" 2>&1 &
+  game=$!; begun=$SECONDS
+}
+run; retried=""
 shot() {
   import -window root "$out/$1.png" && convert "$out/$1.png" -resize 426x -quality 50 "$out/$1.jpg" && echo "$1:$(base64 -w0 "$out/$1.jpg")" >> "$out/small.txt"
 }
 seen=0; early=0
 while kill -0 $game 2> /dev/null; do
   sleep 2
+  # creating the world sometimes stands still on the desktop, the page has not shown that
+  if [ -z "$retried" ] && [ $((SECONDS - begun)) -gt 420 ] && ! grep -q 'FLUXUSTEST start' "$log"; then
+    echo "no world after 7 minutes, second try"; retried=1
+    pkill -f internal.lwjgl.MainClass; wait $game; cp "$log" "$out/first-try.txt"; run
+  fi
   n=$(grep -c 'FLUXUSTEST picture' "$log")
   if [ "$n" -gt "$seen" ]; then seen=$n; shot "$(grep -o 'FLUXUSTEST picture .*' "$log" | tail -1 | cut -d' ' -f3 | tr -cd 'a-z')"; fi
   early=$((early+1)); if [ $((early % 90)) = 0 ] && [ $early -le 450 ]; then shot "at$early"; fi

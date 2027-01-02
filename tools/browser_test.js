@@ -109,6 +109,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   if (!ready) { problem('no world, or commands do not work'); await shot('03-no-world'); return browser.close(); }
   note('the world runs and commands work');
+  await say('/gamemode creative');                     // slimes live in flat worlds
   if (!(await enabled()).has('Fullbright')) await say('.toggle fullbright');
   await wait(3000);
   const w = await shot('03-world');
